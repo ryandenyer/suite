@@ -45,6 +45,7 @@ Kein Ordner und keine Datei im Datenordner beginnt mit einem Punkt. Endungen wie
 │   ├── secure-access.json      Altbestand der Zugangsdaten gesicherter IP-Schnittstellen (nur gelesen, nie mehr geschrieben)
 │   ├── interface-apdu.json     zuletzt gemessene maximale APDU-Länge je Schnittstelle (kleiner Merker, jederzeit neu messbar; PRG-1.38)
 │   ├── routing-secure.json     Altbestand (frühere Projektwahl für gesichertes Routing) – wird nicht mehr gelesen und bleibt liegen
+│   ├── addons/<id>.suiteapp    installierte Add-ons (nur mit `OPENKNX_ADDONS=1` benutzt)
 │   ├── work/uploads/           nur während eines Imports: hochgeladene Dateien, je Upload mit zufälligem Schlüssel verschlüsselt, danach gelöscht
 │   ├── work/exports/           fertige Exporte bis zur Abholung (ebenso verschlüsselt, danach gelöscht)
 │   ├── cache/models/           Zwischenspeicher der abgeleiteten Applikationsmodelle (neu erzeugbar, in den Einstellungen leerbar)
@@ -90,6 +91,7 @@ Beispiele des Viewers (`build/viewer-examples/`).
 | `editor/` | `settings.json` | Einstellungen (Sprache, Zeichensatz, Sicherungen, Diagnose, Telegramm-Protokoll, `searchFolders` …) | Editor |
 | `editor/` | `secure-access.json` | Altbestand der Zugangsdaten gesicherter Schnittstellen (nur gelesen). Eine alte `routing-secure.json` (frühere Projektwahl für gesichertes Routing) wird nicht mehr gelesen und bleibt liegen | Editor |
 | `editor/` | `interface-apdu.json` | zuletzt gemessene maximale APDU-Länge je KNXnet/IP-Schnittstelle (PRG-1.38): `{ format: 1, entries: { "sn:<Seriennummer>" und "ep:tunnel:<ip>:<port>": { apdu, via: "feature"\|"mgmt", at, serial? } } }` (je Schnittstelle zwei Einträge, `serial` nur beim `ep:`-Eintrag); gilt nur, wenn die Schnittstelle bei der Abfrage nicht antwortet; höchstens 128 Einträge; eine fehlende oder beschädigte Datei wird still ignoriert | Editor |
+| `editor/addons/` | `<id>.suiteapp` | installierte Add-ons (Zip mit `addon.json` und `addon.js`); nur gelesen, wenn `OPENKNX_ADDONS` eingeschaltet ist | Editor |
 | `editor/cache/models/` | `<Hash>.<Marke>.mdl` (kurzzeitig `….mdl.<Prozess>-<Zufall>.tmp`) | abgeleitete Applikationsmodelle (v8-Serialisierung, gzip) der Produktdateien aus Projekten **ohne Passwort** (aus Projekten mit Passwort wird weder gelesen noch abgelegt); `<Hash>` = SHA-1 der Produktdatei, `<Marke>` = Format, V8-Version, Prüfsumme der Parser-Quellen und `READER_VERSION` – Dateien einer anderen Marke gelten nicht und verschwinden nach einem Tag ohne Nutzung. Obergrenze 512 MiB für alle Dateien zusammen (`OPENKNX_MODEL_DISK_MB`; andere Marken zuerst, dann ältester zuerst), jederzeit neu erzeugbar; Einstellungen → Allgemein → „Zwischenspeicher“ leert sie (ARB-40) | Editor |
 | `editor/logs/` | `telegram.log` (+ `.1`), `editor.log` | Telegramm-Protokoll; Programm-Log des Desktop-Programms | Editor |
 | `devices/` | `devices.json` | verwaltete Geräte; ist die Datei beschädigt, wird sie beiseitegelegt und die Sicherung geladen | Devices |

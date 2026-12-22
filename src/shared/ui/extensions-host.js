@@ -242,7 +242,8 @@ export function createExtensionsHost(ctx, { list: all = [], groupValues = null, 
     const off = disabledIds();
     for (const [k, e] of live) if (off.has(e.id)) end(k);
   }
+  function endIds(ids) { for (const [k, e] of [...live]) if (ids.includes(e.id)) end(k); }
   function endAll() { for (const k of [...live.keys()]) end(k); }
 
-  return { itemsFor, tabDefs, tabsFor, syncTabs, syncPanes, applyDisabled, endAll, endArea, navState, queueRestore, swapAreas, sweepRestores, revealItems, reveal, queueReveal, revealPlan, revealSettle, sessions: () => [...live.values()].map((e) => ({ area: e.area, id: e.id, st: e.st, pane: e.pane })) };
+  return { itemsFor, tabDefs, tabsFor, syncTabs, syncPanes, applyDisabled, endIds, endAll, endArea, navState, queueRestore, swapAreas, sweepRestores, revealItems, reveal, queueReveal, revealPlan, revealSettle, sessions: () => [...live.values()].map((e) => ({ area: e.area, id: e.id, st: e.st, pane: e.pane })) };
 }

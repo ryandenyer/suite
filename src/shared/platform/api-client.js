@@ -959,6 +959,17 @@ export function createApiClient({ transport, lang = () => 'de-DE', uiLang = SOUR
       usage: () => call('GET', 'model-cache'),
       clear: () => call('DELETE', 'model-cache'),
     },
+    addons: {
+      list: () => call('GET', 'addons'),
+      inspect: (file) => { const fd = new FormData(); fd.append('file', file); return call('POST', 'addons/inspect', fd); },
+      install: (file, sha256) => { const fd = new FormData(); fd.append('sha256', sha256); fd.append('file', file); return call('POST', 'addons', fd); },
+      remove: (id) => call('DELETE', `addons/${enc(id)}`),
+      async script(id) {
+        const r = await req('GET', `addons/${enc(id)}/script`);
+        if (!r.ok) { let data = null; try { data = await r.json(); } catch { } throw new ApiError(r.status, data?.error ?? t('Server-Antwort {status}', { status: r.status }), data); }
+        return r.text();
+      },
+    },
     master: {
       list: () => call('GET', 'master'),
       upload: async (file) => { const fd = new FormData(); fd.append('file', file); const r = await call('POST', 'master', fd); return { schema: r.schema, version: r.version, relation: r.relation }; },
