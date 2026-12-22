@@ -147,6 +147,7 @@ All settings are environment variables. Instead of `1` you can also use `true` a
 | `OPENKNX_ALLOWED_PEERS` | networks in CIDR notation that may connect, separated by commas, e.g. `192.168.1.0/24,fd00::/8`; everyone else gets 403 | `0.0.0.0/0,::/0` (anyone) |
 | `OPENKNX_ALLOWED_PROXIES` | addresses or networks of the reverse proxies in front of the container, separated by commas, e.g. `127.0.0.1`; only from them do `X-Forwarded-For` and `X-Forwarded-Proto` count | – (no proxy) |
 | `OPENKNX_VIRTUAL_ROUTING` | `1` or `0`: OpenKNX Virtual connects to the real KNX bus (KNXnet/IP routing) or not; takes effect only once you switch Virtual on in the administration, and again after every restart; never changes the saved setting of Virtual; empty: the setting applies | off (the setting of Virtual, default off) |
+| `OPENKNX_ADDONS` | `1`: allow add-ons (`.suiteapp`) to be installed under Settings → Extensions. Anyone who can open the Editor can then install programs that run in the Editor for every user, so only together with a password | off |
 | `OPENKNX_VIRTUAL_INTERFACE` | IP address of the network card OpenKNX Virtual runs on, e.g. `192.168.1.10` (`127.0.0.1`: this computer only); for this start only; if no card has this address, Virtual runs on `127.0.0.1` only and says so in the log, never on another card | the chosen or first suitable card |
 
 The password is all you need to start.

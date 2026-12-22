@@ -78,6 +78,7 @@ export function dataLayout(root) {
       settingsBak: verbinden(editorDir, 'settings.bak.json'),
       secureAccess: verbinden(editorDir, 'secure-access.json'),
       interfaceApdu: verbinden(editorDir, 'interface-apdu.json'),
+      addons: verbinden(editorDir, 'addons'),
       work: verbinden(editorDir, 'work'),
       uploads: verbinden(editorDir, 'work', 'uploads'),
       exports: verbinden(editorDir, 'work', 'exports'),

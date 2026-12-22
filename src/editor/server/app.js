@@ -102,6 +102,8 @@ import { createSupersede, deviceKey, sendSuperseded } from './routes/state-super
 import { createViewStore, VIEW_PREFIX } from '../../shared/server/view-store.js';
 import { aboutVersion } from '../../shared/server/dev-version.js';
 import { createMakerIconStore } from './store/maker-icons.js';
+import { createAddonStore } from './store/addons.js';
+import { addonRoutes } from './routes/addons.js';
 
 export { NO_CACHE, CONTENT_HEADERS } from './routes/kit.js';
 export { LOCK_FREE, EDIT_FREE, isEditFree } from './routes/projects-guard.js';
@@ -175,7 +177,7 @@ function limitedUpload(m, total = UPLOAD_TOTAL_MAX) {
   return { single: (name) => wrap(m.single(name)), array: (name, max) => wrap(m.array(name, max)) };
 }
 
-export function createServer({ dataDir, ui = { kind: 'none' }, discovery = createDiscovery(), localOnly = false, throttle = true, allowedHosts = parseAllowedHosts(), about = {}, dev = false, onlineFetch = globalThis.fetch, openknxFetch = onlineFetch, productSearchFetch = onlineFetch, productSearchBaseUrl, productSearchSleep, onlineSearchTimeoutMs, password = '', authNow, trustProxy = false, behindGateway = false, publicPort = '', gatewaySecret = '', passwordByGateway = false, masterFetch = process.env.OPENKNX_MASTER_FETCH === 'off' ? null : globalThis.fetch, kdf, timing, makerIconsFetch = onlineFetch, makerIconsUrl, closeNow, editLockNow, calcSpawn, usb = null, probeWorker, probePoolSize, probeTimeoutMs, log = null }) {
+export function createServer({ dataDir, addons = /^(1|true|yes)$/i.test(process.env.OPENKNX_ADDONS ?? ''), ui = { kind: 'none' }, discovery = createDiscovery(), localOnly = false, throttle = true, allowedHosts = parseAllowedHosts(), about = {}, dev = false, onlineFetch = globalThis.fetch, openknxFetch = onlineFetch, productSearchFetch = onlineFetch, productSearchBaseUrl, productSearchSleep, onlineSearchTimeoutMs, password = '', authNow, trustProxy = false, behindGateway = false, publicPort = '', gatewaySecret = '', passwordByGateway = false, masterFetch = process.env.OPENKNX_MASTER_FETCH === 'off' ? null : globalThis.fetch, kdf, timing, makerIconsFetch = onlineFetch, makerIconsUrl, closeNow, editLockNow, calcSpawn, usb = null, probeWorker, probePoolSize, probeTimeoutMs, log = null }) {
   ensureDataFormat({ dataDir, version: about.version, log: (m) => (log ?? console.warn)(m) });
   const stateStore = createStateStore({ dataDir });
   const catalog = createCatalog({ dataDir, stateStore, metaRunner: (items, o) => probePool.meta(items, o) });
@@ -404,6 +406,7 @@ export function createServer({ dataDir, ui = { kind: 'none' }, discovery = creat
   app.delete('/api/model-cache', handle((req, res) => res.json(withPar(projects.modelDisk.clear(), projects.parCache.clear()))));
 
   masterRoutes(app, { source: projects.masterSource });
+  addonRoutes(app, { store: createAddonStore({ dataDir, enabled: addons }) });
 
   const connections = createConnectionStore({ file: dataLayout(dataDir).shared.connections, bak: dataLayout(dataDir).shared.connectionsBak, legacyFile: dataLayout(dataDir).editor.settings, legacyBak: dataLayout(dataDir).editor.settingsBak, rename: renameSync });
   app.locals.maxWay = maxWay;
