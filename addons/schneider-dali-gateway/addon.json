@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "schneider-dali-gateway",
+  "name": "DALI tab for Schneider gateways (unofficial)",
+  "version": "1.0.0",
+  "maker": "M-0064",
+  "makerName": "Schneider Electric",
+  "devices": [
+    { "application": "M-0064_A-7312-40", "text": "SpaceLogic KNX DALI Gateway Basic Plus, 1 channel (V4.0)" }
+  ],
+  "tab": { "title": "DALI", "icon": "lightbulb-group-outline" }
+}
