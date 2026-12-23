@@ -1,11 +1,12 @@
 import { PROGRAM_JOBS, QUEUE_TASKS, isProgramAction, isQueueTask, isCouplerDevice, ACCESS_QUESTION_CODES } from '../../../shared/core/program-jobs.js';
+import { asksForTunnelAccess } from '../../../shared/core/bus-status-text.js';
 
 export const HISTORY_MAX = 500;
 const TEXT_MAX = 200;
 const cut = (s) => String(s ?? '').slice(0, TEXT_MAX);
 const iso = (ms) => new Date(ms).toISOString();
 const PROG_BUTTON_PHASES = new Set(['waitProgMode', 'multipleProgMode', 'foreignProgMode']);
-const isAccessQuestion = (error) => ACCESS_QUESTION_CODES.includes(error?.code);
+const isAccessQuestion = (error) => ACCESS_QUESTION_CODES.includes(error?.code) || asksForTunnelAccess(error);
 
 function errorOf(e) {
   const code = e?.extra?.code ?? e?.code ?? null;
@@ -103,7 +104,7 @@ export function createProgramQueue({ program, targets, onDevice, closeFor = null
     if (!rec.cancelled && !rec.dropped && isAccessQuestion(error)) {
       rec.secureN += 1;
       rec.askError = error;
-      rec.ask = { kind: 'secureAccess', code: error.code, n: rec.secureN };
+      rec.ask = { kind: 'secureAccess', code: error.code, n: rec.secureN, ...(asksForTunnelAccess(error) && { detail: error.detail, params: structuredClone(error.params) }) };
       rec.state = 'ask';
       rec.job = null;
       changed(rec.project);

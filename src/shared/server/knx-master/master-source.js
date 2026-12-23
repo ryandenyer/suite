@@ -6,6 +6,7 @@ import { readOrMissing } from '../read-safe.js';
 import { renameRetrySync } from '../rename-retry.mjs';
 import { parseXml } from '../../core/xml.js';
 import { masterUrl, checkPublicMaster, readLimited, MASTER_MAX_BYTES, MASTER_TIMEOUT_MS, MASTER_SCHEMAS } from '../../core/knxproj-master.js';
+import { KNX_USER_AGENT } from '../user-agent.mjs';
 
 export const MANUAL_INVALID = 'manualInvalid';
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
@@ -81,7 +82,7 @@ export function createMasterSource({ dir = null, fetch: doFetch = null, timeoutM
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     try {
-      const res = await doFetch(url, { signal: ctl.signal, redirect: 'follow', headers: { Accept: 'text/xml, application/xml' } });
+      const res = await doFetch(url, { signal: ctl.signal, redirect: 'follow', headers: { Accept: 'text/xml, application/xml', 'User-Agent': KNX_USER_AGENT } });
       if (!res.ok) return { master: null, error: `HTTP ${res.status}` };
       if (res.url && !/^https:\/\//i.test(res.url)) return { master: null, error: 'no https' };
       const data = Buffer.from(await readLimited(res, MASTER_MAX_BYTES));

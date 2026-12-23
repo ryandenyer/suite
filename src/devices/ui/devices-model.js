@@ -239,14 +239,16 @@ ${hintText}` : ''}`,
     kids: lowNodes,
   };
   if (tab) {
+    const silent = (n) => { const f = n.found ?? n.live; return Boolean(f?.mdns) && !foundFields(f).address; };
+    const foundKids = tab === 'found' ? topKids.map((n) => (silent(n) ? { ...n, reportedOnly: true } : n)) : topKids;
     const members = {
-      found: topKids,
+      found: foundKids,
       manual: lowNodes.filter((n) => n.managed),
       project: lowNodes.filter((n) => (n.managed ? n.live?.project : n.found.project)),
     };
     const group = { key: GROUP_TAB, kind: 'group', mode: tab, label: tab === 'project' ? projectName(state) : tab === 'found' ? auto.label : t('Manuell'), kids: members[tab] ?? [], title: tab === 'found' ? auto.title : '' };
     const byKey = new Map();
-    for (const n of [...lowNodes, ...topKids]) if (!byKey.has(n.key)) byKey.set(n.key, n);
+    for (const n of [...foundKids.filter((k) => k.reportedOnly), ...lowNodes, ...topKids]) if (!byKey.has(n.key)) byKey.set(n.key, n);
     return { nodes: [group], byKey, counts: { found: members.found.length, manual: members.manual.length, project: members.project.length } };
   }
   const nodes = [auto, manual];
@@ -375,7 +377,14 @@ export function tabKeyOf(node) {
 
 export const nodeForTab = (tree, tabKey) => [...tree.byKey.values()].find((n) => n.kind === 'device' && tabKeyOf(n) === tabKey) ?? null;
 
-export const TILE_ICON = DEVICE_ICON;
+export function connectionsOf(node) {
+  const live = node.found ?? node.live ?? null;
+  const m = node.managed ?? null;
+  const mask = String(live?.port?.mask ?? live?.usb?.mask ?? '').toUpperCase();
+  const lan = mask === '57B0' || mask === '091A' || Boolean(live?.mdns || (live && foundFields(live).addresses?.length) || m?.addresses?.length || m?.ip);
+  const tp = mask !== '57B0' && (mask === '07B0' || mask === '091A' || Boolean(addressChoice(node).address));
+  return { tp, lan };
+}
 
 export function tileInfo(node, state = {}) {
   const live = node.found ?? node.live ?? null;
@@ -386,11 +395,12 @@ export function tileInfo(node, state = {}) {
   const boot = live?.port?.kind === 'bootloader' || live?.drive?.kind === 'bootloader';
   const fwNumber = firmware ?? (projectOnly ? firmwareOfProject(live.project) : null);
   const fwHit = fwNumber && state.catalogModel ? state.catalogModel.appOf(fwNumber) : null;
-  const art = boot ? t('Bootloader') : live?.port?.firmwareName ?? live?.usb?.firmwareName ?? live?.drive?.firmwareName ?? fwHit?.app?.label ?? fwHit?.app?.key ?? null;
+  const art = boot ? t('Bootloader') : live?.mdns?.loader ? live.mdns.hardware ?? null : live?.port?.firmwareName ?? live?.usb?.firmwareName ?? live?.drive?.firmwareName ?? fwHit?.app?.label ?? fwHit?.app?.key ?? live?.mdns?.product ?? null;
   const ip = (now?.addresses?.length ? now.addresses : m?.addresses)?.[0] ?? m?.ip ?? null;
   return {
-    name: node.shownName ?? nodeTitle(node), ownName: nodeTitle(node), icon: TILE_ICON,
-    ways: ways(node, live), art, version: fwVersion, update: node.update ?? null,
+    name: node.shownName ?? nodeTitle(node), ownName: nodeTitle(node),
+    ways: ways(node, live),
+    boot: boot || live?.mdns?.loader ? t('BOOT: das Gerät steht im Bootloader') : null, art, version: fwVersion, update: node.update ?? null,
     address: addressChoice(node).address, where: ip ?? live?.port?.path ?? (live?.usb ? t('Web Serial') : null), origins: node.origins ?? [], reachable: m ? Boolean(node.live?.sources?.some((s) => s !== 'project')) : !(live?.sources?.length === 1 && live.sources[0] === 'project'),
   };
 }

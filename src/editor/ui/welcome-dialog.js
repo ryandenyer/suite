@@ -9,7 +9,7 @@ const paragraphs = () => [
   t('Bei der Entwicklung des Editors kommt KI zum Einsatz, so wie heute in vielen Softwareprojekten. Das heißt aber nicht, dass hier auf Knopfdruck eine Kopie der ETS entstanden ist. Was der Editor können soll und wie er sich verhalten muss, haben wir festgelegt. Die KI ist dabei ein Werkzeug, die Entscheidungen treffen wir. Die Bedienung ist bewusst an die ETS angelehnt, damit sich Umsteiger schnell zurechtfinden. Unter der Oberfläche ist der Editor aber eine eigenständige Entwicklung mit eigenen Konzepten. Der Quellcode ist offen und für jeden einsehbar.'),
   t('Trotz dieser großen Sorgfalt erfolgt die Nutzung auf eigene Verantwortung!'),
 ];
-const donateText = () => t('OpenKNX ist ein Gemeinschaftsprojekt, das in der Freizeit entsteht. Wer die Entwicklung unterstützen möchte, kann das gerne mit einer Spende tun.');
+const donateText = () => t('OpenKNX ist ein Gemeinschaftsprojekt und entsteht in unserer Freizeit. Wenn ihr uns unterstützen möchtet, freuen wir uns über eine kleine Spende an unseren gemeinnützigen Verein.');
 const noteText = () => t('KNX und ETS sind Marken der KNX Association. OpenKNX ist ein unabhängiges Projekt und steht in keiner Verbindung zur KNX Association; die Software wird von ihr weder geprüft noch unterstützt. Alle anderen Marken gehören ihren jeweiligen Inhabern.');
 const DONATE = 'https://go.openknx.de/suite-donate';
 

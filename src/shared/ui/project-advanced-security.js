@@ -25,7 +25,7 @@ const KIND_TEXT = () => ({
   managementPassword: t('Inbetriebnahmepasswort'), authenticationCode: t('Authentifizierungscode'), device: t('Gerät'), tunnel: t('Tunnel'),
 });
 
-export function renderSecurityPage({ d, api, setStatus, renderProps, onProjectChanged, readonly = false } = {}) {
+export function renderSecurityPage({ d, api, setStatus, renderProps, onProjectChanged, readonly = false, scope = '' } = {}) {
   let list = [];
   let selected = null;
   let table = null;
@@ -86,7 +86,7 @@ export function renderSecurityPage({ d, api, setStatus, renderProps, onProjectCh
   }
   function draw() {
     const config = {
-      storeKey: 'openknx.cols.advsecurity', cls: 'data-table project-devices-table project-adv-security-table', fitCells: true, lead: true,
+      scope, storeKey: 'openknx.cols.advsecurity', cls: 'data-table project-devices-table project-adv-security-table', fitCells: true, lead: true,
       columns: [{ key: 'serial', title: t('Seriennummer'), sample: '00FA:0E000001' }, { key: 'fdsk', title: t('Fabrikschlüssel (FDSK)'), grow: 2, sample: '631DED9CAEE187BE552A45E356899C54' }, { key: 'devices', title: t('Geräte'), grow: 3, sample: '1.1.1 Taster' }],
       items: list, onChange: draw,
       row: (c) => {

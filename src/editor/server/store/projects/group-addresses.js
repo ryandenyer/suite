@@ -1,6 +1,6 @@
 
 import { removeFunctionRefsTo } from '../../../../shared/core/functions.js';
-import { allGaIds, associationRows, convertGaStyle, DPT_RE, GA_LEVELS, GA_STYLES, gaLengths, gaLinkedBits, gaLinkedDpts, gaNumber, gaOf, gaSecurity, gaStyleOf, gaSubMax, gaSubtreeIds, gaText, nextFree, removeLinksTo, SECURITY, walkGa } from '../../../../shared/core/group-addresses.js';
+import { allGaIds, associationRows, convertGaStyle, DPT_RE, GA_LEVELS, GA_STYLES, gaLengths, gaLinkedBits, gaLinkedDpts, gaNumber, gaOf, gaOpcInfo, gaSecurity, gaStyleOf, gaSubMax, gaSubtreeIds, gaText, nextFree, removeLinksTo, SECURITY, walkGa } from '../../../../shared/core/group-addresses.js';
 import { FREE_NAMES, FreeError, freeFind, freeRoots, insertGa, insertRange, moveNode, removeNode, renumberGa, resizeRange, validAddress, validRangeNumbers } from '../../../../shared/core/group-free.js';
 import { N_ } from '../../../../shared/core/i18n.js';
 import { gaLabel, LINK_TEXTS, mainTypeDiffers } from '../../../../shared/core/link-rules.js';
@@ -439,6 +439,10 @@ export function createGroupAddresses(ctx) {
     return runInUnit(ctx, prj, () => gaLengths(readProjectShared(prj), associationModels(prj), gas ?? null));
   }
 
+  function groupAddressOpcInfo(prj) {
+    return runInUnit(ctx, prj, () => gaOpcInfo(readProjectShared(prj), associationModels(prj, { exact: true })));
+  }
+
   function groupAddressReferences(prj, id) {
     const p = readProject(prj);
     const ids = new Set((Array.isArray(id) ? id : [id]).flatMap((x) => gaSubtreeIds(findGaOr404(p, x).node)));
@@ -578,5 +582,5 @@ export function createGroupAddresses(ctx) {
     return result;
   }
 
-  return { addGroupAddress, copyGroupAddress, findGaOr404, gaFields, getGroupAddresses, groupAddressAssociations, groupAddressLengths, groupAddressReferences, importGroupAddresses, moveGroupAddress, planGroupAddressImport, removeGroupAddress, setGroupAddressStyle, updateGroupAddress };
+  return { addGroupAddress, copyGroupAddress, findGaOr404, gaFields, getGroupAddresses, groupAddressAssociations, groupAddressLengths, groupAddressOpcInfo, groupAddressReferences, importGroupAddresses, moveGroupAddress, planGroupAddressImport, removeGroupAddress, setGroupAddressStyle, updateGroupAddress };
 }

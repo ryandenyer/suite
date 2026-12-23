@@ -38,6 +38,7 @@ import { createCatalogImports } from './catalog-import.mjs';
 import { createCatalogImages } from './catalog-image.mjs';
 import { trackRequests } from '../../shared/server/request-tracker.js';
 import { createAssetCache } from '../../shared/server/openknx-catalog/asset-cache.mjs';
+import { suiteUserAgent } from '../../shared/server/user-agent.mjs';
 import { buildCatalog } from '../../shared/core/openknx-catalog-model.js';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,8 +97,8 @@ export async function startServer({ discovery, knx = null, language = null, view
   const chipInfos = new Map();
   const identities = new Map();
   const imports = createCatalogImports({ dir: catalog?.dir ?? null, favoriteKeys: (names) => { const s = catalog?.state?.() ?? {}; const m = buildCatalog({ applications: s.applications, devices: s.devices, releases: s.releases }); return names.map((name) => (m.appOfKey(name) ? name : m.appOfRepository(name)?.key ?? name)); }, json, readJson: (req, o) => readBody(req, o), ...importDeps });
-  const assets = createCatalogAssets({ source: catalog, imports, cache: assetCache === undefined ? (catalog?.dir ? createAssetCache({ dir: nodePath.join(catalog.dir, 'assets') }) : null) : assetCache, send, json, access });
-  const images = catalog?.dir ? createCatalogImages({ source: catalog, dir: nodePath.join(catalog.dir, 'images'), access, log: (t) => log?.(t), ...imageDeps }) : null;
+  const assets = createCatalogAssets({ source: catalog, imports, cache: assetCache === undefined ? (catalog?.dir ? createAssetCache({ dir: nodePath.join(catalog.dir, 'assets'), userAgent: suiteUserAgent(about?.version) }) : null) : assetCache, send, json, access });
+  const images = catalog?.dir ? createCatalogImages({ source: catalog, dir: nodePath.join(catalog.dir, 'images'), access, userAgent: suiteUserAgent(about?.version), log: (t) => log?.(t), ...imageDeps }) : null;
   const knxprod = createCatalogKnxprod({ source: catalog, assets, imports, masterOf, ...(knxprodSigner && { signer: knxprodSigner }), json, readJson: (req) => readBody(req) });
   const flashSettings = createFlashSettings({ file: dataDir ? nodePath.join(dataDir, 'settings.json') : null, bakFile: dataDir ? nodePath.join(dataDir, 'settings.bak.json') : null, log: (t) => log?.(t) });
   const flashLog = dataDir ? createFlashLog({ file: nodePath.join(dataDir, 'flash.log'), telegrams: flashSettings.get, info: () => ({ version: about?.version || null, buildTime: about?.buildTime ?? null, platform: process.platform, node: process.version }), warn: (t) => log?.(t), ...flashLogDeps }) : null;

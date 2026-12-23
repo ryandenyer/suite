@@ -1,49 +1,45 @@
-## First release
-
-First release of the OpenKNX Suite. The suite contains tools for KNX and OpenKNX devices and is available as a program for Windows, macOS (Apple Silicon) and Linux and as a Docker image.
+## What's new
 
 **Editor**
-- Import of KNX projects (`.knxproj`) and product data, parameter view, linking of group objects with group addresses.
-- Programming of devices via KNXnet/IP or a KNX USB interface.
-- Projects are saved in a format compatible with the ETS.
-- Diagnostics: group monitor, bus monitor, line scan, device information.
-- Extensions for selected devices, e.g. a logic viewer for OpenKNX devices with the logic module.
-- Undo and backups.
+- New export formats for a whole project: OPC export (`.esf`), JSON-LD (`.jsonld`) and Turtle (`.ttl`). "Export" on the project tile now lets you choose the format.
+- KNX Cloud: if a tunnel is in use or its password is wrong, the editor tries the next tunnel in the project. The message names the users whose tunnels are in use.
+- Properties panel and project details: saving no longer interrupts you while you are typing or have a list open.
+- Split view: changing column widths in one pane no longer shifts the columns in the other.
+- Trees: after dropping an item, a node no longer expands by itself.
 
 **Device Manager**
-- Discovery of OpenKNX devices on the network and via USB.
-- Firmware update, device console and file management via the KNX bus.
-- Catalog of OpenKNX applications and devices, including firmware release notes.
+- The catalog only shows applications and devices that have a release (pre-releases count). Favorites and imports always stay visible.
+- New device tiles: the drawn icon shows whether the device has a network or KNX connection. Devices in bootloader mode are marked "BOOT".
+- Devices with the address 15.15.255 can be pinged as long as only one known device has it.
+- "Found" only shows the physical address that the device itself reports.
+- Firmware table: the tooltip of the device ID shows the device name.
 
-**Virtual**
-- Virtual KNX bus with simulated devices, mainly used for testing.
+**Editor and Device Manager**
+- KNX IP Secure: the program asks the interface which tunnels are free and uses the first one it has credentials for. If that fails, it tries the next one. Messages name the tunnel or user in use and any free tunnels without known credentials.
 
 **All tools**
-- One program with a start window; each tool opens in its own window. Windows installer without administrator rights.
-- Docker image with all tools on one port, protected by a password.
-- The programs are not signed. Windows and macOS show a warning on first start; see the README.
+- Internet access, e.g. to the online catalog: connection attempts now have more time, which helps on connections with high latency.
+- Tooltips no longer appear twice and also work while a comment field is open.
 
-## Erstes Release
-
-Erstes Release der OpenKNX Suite. Die Suite enthält Werkzeuge für KNX- und OpenKNX-Geräte und steht als Programm für Windows, macOS (Apple Silicon) und Linux sowie als Docker-Image zur Verfügung.
+## Neu in dieser Version
 
 **Editor**
-- Import von KNX-Projekten (`.knxproj`) und Produktdaten, Parameteransicht, Verknüpfen von Kommunikationsobjekten mit Gruppenadressen.
-- Programmieren von Geräten über KNXnet/IP oder eine KNX-USB-Schnittstelle.
-- Projekte werden in einem zur ETS kompatiblen Format gespeichert.
-- Diagnose: Gruppenmonitor, Busmonitor, Linien-Scan, Geräteinformationen.
-- Erweiterungen für bestimmte Geräte, z. B. ein Logikviewer für OpenKNX-Geräte mit Logikmodul.
-- Rückgängig und Sicherungen.
+- Neue Exportformate für das ganze Projekt: OPC Export (`.esf`), JSON-LD (`.jsonld`) und Turtle (`.ttl`). „Exportieren“ an der Projektkachel bietet jetzt die Wahl des Formats.
+- KNX Cloud: Ist ein Tunnel belegt oder sein Passwort falsch, versucht der Editor den nächsten Tunnel des Projekts. Die Meldung nennt die Benutzer der belegten Tunnel.
+- Eigenschaften und Projektdetails: Das Speichern unterbricht nicht mehr, während du tippst oder eine Liste offen ist.
+- Geteilte Ansicht: Geänderte Spaltenbreiten in einem Bereich verschieben nicht mehr die Spalten im anderen.
+- Bäume: Nach dem Ablegen eines Elements klappt ein Knoten nicht mehr von selbst auf.
 
 **Gerätemanager**
-- Erkennung von OpenKNX-Geräten im Netzwerk und über USB.
-- Firmware-Update, Gerätekonsole und Dateiverwaltung über den KNX-Bus.
-- Katalog der OpenKNX-Applikationen und -Geräte mit den Release Notes der Firmware.
+- Der Katalog zeigt nur noch Applikationen und Geräte, für die es ein Release gibt (Vorabversionen zählen mit). Favoriten und Importe bleiben immer sichtbar.
+- Neue Gerätekacheln: Das gezeichnete Icon zeigt, ob das Gerät einen Netzwerk- oder KNX-Anschluss hat. Geräte im Bootloader tragen das Kennzeichen „BOOT“.
+- Geräte mit der Adresse 15.15.255 lassen sich anpingen, solange nur ein bekanntes Gerät sie hat.
+- „Gefunden“ zeigt nur noch die Physikalische Adresse, die das Gerät selbst meldet.
+- Firmware-Tabelle: Der Tooltip der Geräte-ID nennt den Gerätenamen.
 
-**Virtual**
-- Virtueller KNX-Bus mit simulierten Geräten, vor allem für Tests.
+**Editor und Gerätemanager**
+- KNX IP Secure: Das Programm fragt die Schnittstelle, welche Tunnel frei sind, und nimmt den ersten mit bekanntem Zugang. Klappt das nicht, versucht es den nächsten. Meldungen nennen den belegten Tunnel oder Benutzer und freie Tunnel ohne bekannten Zugang.
 
 **Alle Werkzeuge**
-- Ein Programm mit Startfenster, jedes Werkzeug öffnet sich in einem eigenen Fenster. Windows-Installer ohne Administratorrechte.
-- Docker-Image mit allen Werkzeugen unter einem Port, geschützt durch ein Passwort.
-- Die Programme sind nicht signiert. Windows und macOS zeigen beim ersten Start eine Warnung, siehe README.
+- Zugriffe auf das Internet, z. B. auf den Online-Katalog: Verbindungsversuche haben jetzt mehr Zeit, das hilft bei Verbindungen mit hoher Latenz.
+- Tooltips erscheinen nicht mehr doppelt und funktionieren auch bei offenem Kommentarfeld.

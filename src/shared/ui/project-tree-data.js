@@ -29,6 +29,7 @@ import { withModuleInstance } from '../core/knxproj-write.js';
 import { busCurrentOf } from '../core/bus-current.js';
 import { BUILDING_SELS, GROUP_SELS, deviceTreeIconFor, deviceTreeTitle, lineIconFor, rootOf, segmentIcon, topoLabel } from './project-kit.js';
 import { extensionsAccess } from './extensions-access.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 export function createProjectTreeData(sh) {
   const { ctx, api, P, RO, setStatus, tabKey } = sh;
@@ -364,7 +365,7 @@ export function createProjectTreeData(sh) {
     downloadDevices: (d) => downloadDevices(d),
     hashOf: (id, sel) => hashOf(id, sel),
     refresh: (d) => refresh(d),
-    render: (d) => { renderWindow(d); if (!sh.editingProps()) ctx.renderProps(); },
+    render: (d) => { renderWindow(d); redrawPropsAfterSave(ctx); },
     functions: () => F,
     undoWrap: (...a) => undoWrap(...a),
   });
@@ -403,7 +404,7 @@ export function createProjectTreeData(sh) {
     refuseBusy: (d, ids) => sh.refuseBusyGroup?.(d, ids),
     refresh: (d) => refresh(d),
     ensureGaLengths: (d) => sh.loadGaLengths(d, [{ count: '1' }]),
-    render: (d) => { renderWindow(d); redrawDevice(d); if (!sh.editingProps()) ctx.renderProps(); },
+    render: (d) => { renderWindow(d); redrawDevice(d); redrawPropsAfterSave(ctx); },
   });
   const inGroups = (d) => d.panel === 'groups' && (d.sel.kind === 'root' || GROUP_SELS.includes(d.sel.kind));
 

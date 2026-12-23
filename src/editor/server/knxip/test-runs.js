@@ -35,7 +35,7 @@ export function createTestRuns({ createRunBus, sendVia, open = null, projectExis
   const failure = (code, x, t) => {
     const busCode = String(x?.code ?? 'error');
     let message = '';
-    try { message = describeError?.({ code: busCode, detail: x?.detail ?? '' }, t) ?? ''; } catch { message = ''; }
+    try { message = describeError?.({ code: busCode, detail: x?.detail ?? '', params: x?.params ?? null }, t) ?? ''; } catch { message = ''; }
     return { code, busCode, message: message || String(x?.detail || x?.message || busCode) };
   };
 

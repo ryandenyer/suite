@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { N_ } from '../../core/i18n.js';
-import { USER_AGENT, MAX_REDIRECTS } from './catalog-source.mjs';
+import { MAX_REDIRECTS } from './catalog-source.mjs';
+import { SUITE_USER_AGENT } from '../user-agent.mjs';
 
 export const MAX_ASSET_BYTES = 128 * 1024 * 1024;
 export const ASSET_TIMEOUT_MS = 120 * 1000;
@@ -25,7 +26,7 @@ export function parseDigest(text) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createAssetCache({ dir, fetchImpl = (...a) => globalThis.fetch(...a), fsImpl = fs, timeoutMs = ASSET_TIMEOUT_MS, maxBytes = MAX_ASSET_BYTES, log = null, userAgent = USER_AGENT } = {}) {
+export function createAssetCache({ dir, fetchImpl = (...a) => globalThis.fetch(...a), fsImpl = fs, timeoutMs = ASSET_TIMEOUT_MS, maxBytes = MAX_ASSET_BYTES, log = null, userAgent = SUITE_USER_AGENT } = {}) {
   if (!dir) throw new TypeError('createAssetCache: dir fehlt');
   const fileOf = (sha) => path.join(dir, `${sha}.zip`);
   const indexFile = path.join(dir, 'index.json');

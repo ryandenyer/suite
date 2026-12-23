@@ -78,10 +78,11 @@ export function openUpdateDialog(status, { host = document.body, onClose, pollMs
   }
 
   function buildContent(st, mode, failed) {
+    const newChannel = st.latest.channel ?? st.channel;
     const facts = el('dl', 'update-facts', {},
       el('dt', '', { text: t('Installiert') }), el('dd', '', { text: plainVersion(st.current) }),
       el('dt', '', { text: t('Neu') }), el('dd', '', { text: plainVersion(st.latest.version) }),
-      el('dt', '', { text: t('Kanal') }), el('dd', '', { text: channelLabel(st.channel) }));
+      el('dt', '', { text: t('Kanal') }), el('dd', '', { text: channelLabel(newChannel) }));
     const parts = [facts];
     if (st.newer > 1) parts.push(textP(t('{n} Versionen seit deiner Version', { n: st.newer }), 'update-since'));
     const notes = st.newer > 1 ? (st.listUrl || st.latest.url) : st.latest.url;
@@ -90,8 +91,10 @@ export function openUpdateDialog(status, { host = document.body, onClose, pollMs
     let buttons = [];
     let statusText = '';
     if (mode === 'docker') {
-      const [compose, plain] = dockerCommands(st.channel);
-      parts.push(textP(t('Das Image aktualisiert sich nicht selbst. Auf dem Docker-Rechner ausführen:')), command(compose), textP(t('ohne Compose:'), 'update-text is-muted'), command(plain),
+      const [compose, plain] = dockerCommands(st.channel === 'test' ? 'test' : newChannel);
+      parts.push(textP(t('Das Image aktualisiert sich nicht selbst. Auf dem Docker-Rechner ausführen:')));
+      if (st.channel !== 'test' && newChannel === 'test') parts.push(textP(t('In der Compose-Datei zuerst das Image-Tag latest durch test ersetzen.')));
+      parts.push(command(compose), textP(t('ohne Compose:'), 'update-text is-muted'), command(plain),
         textP(t('Danach den Container neu erstellen. Die Daten im Volume /data bleiben erhalten.'), 'update-text is-muted'));
       buttons = [btn(t('Schließen'), 'is-cancel', () => close())];
     } else if (mode === 'install-idle') {

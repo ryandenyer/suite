@@ -48,7 +48,7 @@ export function createProgModeView(ctx, deps) {
   const q = (sel) => st.host?.querySelector(sel);
   const dialog = (text) => ask(text, { title: t(TX.title), icon: 'alert-circle-outline', buttons: [{ label: t('OK'), value: true, primary: true }] });
   const codeOf = (e) => e?.data?.code ?? e?.code ?? '';
-  const failText = (e) => { const c = codeOf(e); return REFUSAL[c] ? t(REFUSAL[c]) : c ? deps.errorText(c, e?.data?.detail ?? '') : e?.message ?? String(e); };
+  const failText = (e) => { const c = codeOf(e); return REFUSAL[c] ? t(REFUSAL[c]) : c ? deps.errorText(c, e?.data?.detail ?? '', e?.data?.params ?? null) : e?.message ?? String(e); };
 
   function rows() {
     const names = deps.names();
@@ -85,17 +85,17 @@ export function createProgModeView(ctx, deps) {
     const why = startWhy();
     st.toggle.update({ running: running() && !st.stopping, disabled: !!why || st.busy || st.stopping, title: st.stopping ? t(TX.stopping) : why });
     const j = st.job;
-    if (j?.state === 'error' && j.error) fail(`job:${j.id}`, deps.errorText(j.error.code, j.error.detail, j.error.params ?? null), j.error.code);
+    if (j?.state === 'error' && j.error) fail(`job:${j.id}`, deps.errorText(j.error.code, j.error.detail, j.error.params ?? null), j.error);
     const line = q('.diag-scan-text');
     if (line) { const base = statusText(); line.textContent = st.note ? `${st.note}${base ? ` · ${base}` : ''}` : base; }
     const count = q('.diag-count');
     if (count) count.textContent = t('Geräte {n}', { n: rows().length });
   }
-  function fail(key, text, code = '') {
+  function fail(key, text, error = null) {
     if (st.shownErr === key) return;
     st.shownErr = key;
-    if (!code) { dialog(text); return; }
-    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: deps.project() || '', code, retry: () => start() }).then((handled) => { if (!handled) dialog(text); });
+    if (!error?.code) { dialog(text); return; }
+    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: deps.project() || '', code: error.code, detail: error.detail, params: error.params, retry: () => start() }).then((handled) => { if (!handled) dialog(text); });
   }
   function redrawNotes() {
     if (!st.notes) return;

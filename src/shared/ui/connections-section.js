@@ -10,7 +10,7 @@ import { createColumnTable } from './column-table.js';
 import { createContextMenu } from './context-menu.js';
 import { createTableSelection } from './table-select.js';
 import { createToolbarFit } from './toolbar-fit.js';
-import { isNoMoreConnections, NO_MORE_CONNECTIONS_TEXT } from '../core/bus-status-text.js';
+import { busyText } from '../core/bus-status-text.js';
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 
@@ -28,7 +28,8 @@ const protocolLabel = (c) => (c.protocol === 'udp' || c.protocol === 'tcp' ? pro
 function attemptWhy(a) {
   if (a.code === 'timeout') return t('keine Antwort (Zeitüberschreitung)');
   if (a.code === 'status') {
-    if (isNoMoreConnections(a.code, a.detail)) return t(NO_MORE_CONNECTIONS_TEXT, { detail: a.detail });
+    const busy = busyText(a, t);
+    if (busy) return busy;
     return a.detail === 'E_CONNECTION_TYPE' ? t('Das Gerät lehnt ungesicherte Tunnel ab – vermutlich KNX IP Secure; Passwort angeben.') : t('vom Gerät abgelehnt: {detail}', { detail: a.detail });
   }
   if (a.code === 'secureLogin' && a.detail === 'allUsers') return t('Passwort falsch für alle Benutzer 1–9.');
@@ -65,8 +66,8 @@ export function testText(r) {
   let why;
   if (r.code !== 'passwordRequired' && tried.length > 1) {
     why = tried.map((a) => `${protocolName(a.protocol)}: ${attemptWhy(a)}`).join('; ');
-    if (r.code === 'secureSession') why += `; ${attemptWhy({ protocol: r.protocol, code: r.code, detail: r.detail })}`;
-  } else why = attemptWhy({ protocol: r.protocol, code: r.code, detail: r.detail });
+    if (r.code === 'secureSession' || r.params?.users) why += `; ${attemptWhy({ protocol: r.protocol, code: r.code, detail: r.detail, params: r.params })}`;
+  } else why = attemptWhy({ protocol: r.protocol, code: r.code, detail: r.detail, params: r.params });
   return t('Verbindung fehlgeschlagen: {why}', { why }) + cap;
 }
 

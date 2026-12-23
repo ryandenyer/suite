@@ -11,7 +11,7 @@ import { isNoMoreConnections } from '../../shared/core/bus-status-text.js';
 import { t, locale, uiLang } from '../../shared/ui/i18n.js';
 import { N_ } from '../../shared/core/i18n.js';
 import { CLOUD_ERROR_TEXT, cloudSerialOf } from '../../shared/core/cloud-connect.js';
-import { statusTextKey, autoNoneText, uniqueErrorText } from '../../shared/core/bus-status-text.js';
+import { busyText, autoNoneText, uniqueErrorText } from '../../shared/core/bus-status-text.js';
 import { createColumnTable, columnState } from '../../shared/ui/column-table.js';
 import { dsec, emptyNote } from '../../shared/ui/props-panel.js';
 import { createViewFrame, createNavList } from '../../shared/ui/side-nav.js';
@@ -55,7 +55,7 @@ import { createLineScanView } from './line-scan-view.js';
 import { createDevicePage } from './device-page.js';
 import { createProgModeView } from './progmode-view.js';
 import { createBlinkControl } from './blink-control.js';
-import { handleSecureError, isSecureAccessCode } from '../../shared/ui/secure-access-prompt.js';
+import { handleSecureError, isSecureAccessError } from '../../shared/ui/secure-access-prompt.js';
 import { isCloudTokenCode } from '../../shared/ui/cloud-token-prompt.js';
 import { USB_ERROR_TEXT, USB_BUSMONITOR_BUSY_TEXT, usbIdOf } from '../../shared/core/usb-connect.js';
 import { usbNotes, usbRows } from '../../shared/ui/usb-info.js';
@@ -92,7 +92,7 @@ const ROUTING_SERVICE = 'L_Data.ind';
 const ACK_TEXT = { ack: 'ACK', nak: 'NAK', busy: 'BUSY' };
 const ACK_TIMEOUT_TEXT = N_('Die Schnittstelle hat ein Telegramm nicht bestätigt – die Verbindung wurde beendet.');
 const errorMsg = (code, detail, params = null) => (code === 'timeout' && detail === 'ack' ? t(ACK_TIMEOUT_TEXT)
-    : uniqueErrorText({ code, detail, params }, t) ?? autoNoneText({ code, params }, t) ?? t(statusTextKey(code, detail, ERROR_TEXT[code] ?? ERROR_TEXT.connect), { detail, address: detail }));
+    : uniqueErrorText({ code, detail, params }, t) ?? autoNoneText({ code, params }, t) ?? busyText({ code, detail, params }, t) ?? t(ERROR_TEXT[code] ?? ERROR_TEXT.connect, { detail, address: detail }));
 const ERROR_TEXT = {
   none: N_('Keine Verbindung gewählt oder gefunden – siehe die Verbindungsauswahl.'),
   bind: N_('Netzwerkkarte nicht nutzbar: {detail}'), connect: N_('Verbindung fehlgeschlagen: {detail}'),
@@ -353,7 +353,7 @@ export function createDiagnosticsView(ctx, { viewId = 'main', key = viewId, stor
         alertBox(t('Der Programmiermodus von {address} konnte nicht wiederhergestellt werden – bitte am Gerät prüfen (vorher: {state}).', { address: job.address, state: stateText(job.original) })
           + (job.error ? `\n${errorMsg(job.error.code, job.error.detail, job.error.params)}` : ''));
       } else if (job.error) {
-        handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: viewProject(), code: job.error.code }).then((handled) => { if (!handled) alertBox(errorMsg(job.error.code, job.error.detail, job.error.params)); });
+        handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: viewProject(), code: job.error.code, detail: job.error.detail, params: job.error.params }).then((handled) => { if (!handled) alertBox(errorMsg(job.error.code, job.error.detail, job.error.params)); });
       }
     },
   }));
@@ -742,13 +742,13 @@ export function createDiagnosticsView(ctx, { viewId = 'main', key = viewId, stor
   }
 
   function noteStatus(e) {
-    if (!(e && isSecureAccessCode(e.code))) { noteError(errorOf(e)); return; }
+    if (!isSecureAccessError(e)) { noteError(errorOf(e)); return; }
     const first = st.errSeen === undefined;
     const text = errorOf(e);
     const changed = text !== (st.errSeen ?? '');
     st.errSeen = text;
     if (!changed || first || !claimReport(st.tab, text)) return;
-    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: viewProject(), code: e.code, retry: async () => { st.errSeen = ''; reports.release(st.tab); await start(); } }).then((handled) => { if (!handled) failNow(text); });
+    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: viewProject(), code: e.code, detail: e.detail, params: e.params, retry: async () => { st.errSeen = ''; reports.release(st.tab); await start(); } }).then((handled) => { if (!handled) failNow(text); });
   }
 
   const backbone = { id: null, open: false, declined: null, text: '' };
@@ -1062,9 +1062,9 @@ export function createDiagnosticsView(ctx, { viewId = 'main', key = viewId, stor
       if (!s?.running || !s.connected) {
         const text = s?.error ? errorMsg(s.error.code, s.error.detail, s.error.params) : t(NO_CONNECTION_TEXT);
         if (!isBus()) { if (id === 'group') st.errSeen = text; reports.claim(id, text, { force: true }); }
-        if (s?.error && isSecureAccessCode(s.error.code)) {
+        if (s?.error && isSecureAccessError(s.error)) {
           let again = 0;
-          const handled = await handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: prj, code: s.error.code, ...(!hold && { retry: async () => { if (!isBus()) { if (id === 'group') st.errSeen = ''; reports.release(id); } again = (await retry()) || 0; } }) });
+          const handled = await handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: prj, code: s.error.code, detail: s.error.detail, params: s.error.params, ...(!hold && { retry: async () => { if (!isBus()) { if (id === 'group') st.errSeen = ''; reports.release(id); } again = (await retry()) || 0; } }) });
           if (handled) {
             if (hold && !isBus()) { if (id === 'group') st.errSeen = ''; reports.release(id); }
             if (hold) ctx.setStatus?.(t('Zugang gespeichert – bitte die Taste erneut drücken.'), 'hint');

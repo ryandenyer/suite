@@ -10,11 +10,14 @@ export function extendedSearchBytes() {
   return { udp, tcp };
 }
 
-export async function askFrame({ open, bytes, wanted, ip, port, timeoutMs }) {
+export async function askFrame({ open, bytes, wanted, ip, port, timeoutMs, signal = null }) {
   let socket;
   let timer = null;
+  let onAbort = null;
   try {
+    if (signal?.aborted) return null;
     socket = await open();
+    if (signal?.aborted) return null;
     socket.on('error', () => {});
     const answered = new Promise((resolve) => {
       socket.on('message', (msg) => {
@@ -24,11 +27,14 @@ export async function askFrame({ open, bytes, wanted, ip, port, timeoutMs }) {
       socket.on('lost', () => resolve(null));
       timer = setTimeout(() => resolve(null), timeoutMs);
       timer.unref?.();
+      onAbort = () => resolve(null);
+      signal?.addEventListener('abort', onAbort, { once: true });
     });
     await new Promise((resolve, reject) => { socket.send(Buffer.from(bytes), port, ip, (e) => (e ? reject(e) : resolve())); });
     return await answered;
   } catch { return null; } finally {
     clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
     try { socket?.close(); } catch { }
   }
 }

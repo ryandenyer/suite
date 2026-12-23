@@ -1,10 +1,12 @@
 import { createSecureAccessDialog } from './secure-access-dialog.js';
 import { t } from './i18n.js';
+import { asksForTunnelAccess } from '../core/bus-status-text.js';
 import { ROUTING_KEY_MISSING, handleBackboneKeyError } from './backbone-key-prompt.js';
 import { isCloudTokenCode, askCloudToken } from './cloud-token-prompt.js';
 
-const CODES = new Set(['secureNoAccess', 'secureLogin', ROUTING_KEY_MISSING]);
+const CODES = new Set(['secureNoAccess', 'secureLogin', 'secureBusy', ROUTING_KEY_MISSING]);
 export const isSecureAccessCode = (code) => CODES.has(code) || isCloudTokenCode(code);
+export const isSecureAccessError = (err) => isSecureAccessCode(err?.code) || asksForTunnelAccess(err);
 
 const shared = { running: null };
 
@@ -24,7 +26,7 @@ async function askOnce({ api, host, forceWrong, keyringWrong = false, keyringNot
   try { pending = await session.pending(); } catch { return 'none'; }
   if (!pending?.key) return 'none';
   const interfaceText = pending.name ? `„${pending.name}“ (${pending.ip}:${pending.port})` : `${pending.ip}:${pending.port}`;
-  const dlg = createSecureAccessDialog(host ?? document.body, { interfaceText, purpose: pending.purpose, wrong: forceWrong || pending.wrong === true, keyring: pending.canRemember === true ? (pending.keyring ?? null) : null, keyringWrong, keyringNotice });
+  const dlg = createSecureAccessDialog(host ?? document.body, { interfaceText, purpose: pending.purpose, wrong: forceWrong || pending.wrong === true, busy: pending.busy ?? null, keyring: pending.canRemember === true ? (pending.keyring ?? null) : null, keyringWrong, keyringNotice });
   const got = await dlg.result;
   if (!got) return 'cancelled';
   try {
@@ -39,8 +41,8 @@ async function askOnce({ api, host, forceWrong, keyringWrong = false, keyringNot
   return 'saved';
 }
 
-export async function handleSecureError({ api, code, retry, host = null, unlockProject = null, project = '' } = {}) {
-  if (!isSecureAccessCode(code)) return false;
+export async function handleSecureError({ api, code, detail = '', params = null, retry, host = null, unlockProject = null, project = '' } = {}) {
+  if (!isSecureAccessError({ code, detail, params })) return false;
   if (isCloudTokenCode(code)) {
     const outcome = await askCloudToken({ api, project, code, host });
     if (outcome === 'saved') await retry?.();

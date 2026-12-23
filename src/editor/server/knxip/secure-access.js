@@ -23,6 +23,6 @@ export function createSecureAccess({ dataDir, projectAccess = null, keyring = nu
   return createSharedSecureAccess({
     keyring, ram, log,
     projectSource: (tg) => (tg?.serial && projectAccess ? projectAccess(tg.serial, { purpose: tg.purpose ?? null }) : null),
-    legacySources: ({ withDiscard, skipped }) => [(tg) => { const own = skipped(tg) ? null : load()[tg?.key]; return own ? withDiscard(tg, own) : null; }],
+    legacySources: () => [(tg) => load()[tg?.key] ?? null],
   });
 }

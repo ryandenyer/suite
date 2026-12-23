@@ -25,5 +25,5 @@ export function createUpdateClient(request) {
     if (status === 200 && isState(data)) return data;
     throw new UpdateActionError(typeof data?.error === 'string' ? data.error : 'failed');
   };
-  return { state: () => stateOf('GET', ''), check: () => stateOf('POST', '/check'), download: act('download'), cancel: act('cancel'), install: act('install') };
+  return { state: () => stateOf('GET', ''), check: ({ includeTest = false } = {}) => stateOf('POST', includeTest ? '/check?test=1' : '/check'), download: act('download'), cancel: act('cancel'), install: act('install') };
 }

@@ -23,6 +23,7 @@ import { slotName, slotIconProps } from './tunnel-slot.js';
 import { tunnelSecure } from '../core/tunnel-security.js';
 import { projectBackboneSecure } from '../core/backbone-security.js';
 import { BUILDING_SELS, groupHead, extViewOf, panelsOf, isDevSel, lineIcon, lineIconFor, deviceIconFor, lineKind, rootOf, segmentIcon, topoLabel } from './project-kit.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const EDIT_CALLBACKS = ['onDeviceDelete', 'onDevicesDelete', 'onTableDrop', 'onGaDrop', 'onGaMapDrop', 'onGaDpt', 'onAssocUnlink', 'onAssocSend', 'onAssocCut', 'onAssocCopy', 'onBusifDrop', 'onBusifUnlink', 'onCatalogDrop', 'onRemoveEntry', 'onRemoveEntries', 'onCleanup'];
 const stripEdit = (nodes) => nodes.map(({ drop: _a, drag: _b, dragSpace: _c, dropSpace: _d, dragGa: _e, dropCom: _f, refuse: _g, dragFunc: _h, dropFunc: _i, dropGa: _j, dropDevice: _k, dropKo: _l, dragCom: _m, dragRange: _n, dropRange: _o, dragTunnel: _p, mapGroup: _q, ...n }) => ({ ...n, ...(n.kids && { kids: stripEdit(n.kids) }) }));
@@ -189,7 +190,7 @@ export function createProjectRender(sh) {
       onToGlobal: (ids) => toGlobal(X(), ids),
       onAllToGlobal: () => toGlobal(X(), rootOf(X()).catalog.map((e) => e.id)),
       onGaSelect: (id) => { const x = X(); x.gaSel = id; chosenRow(x); savePanes(x); renderPane(x); ctx.renderProps(); },
-      onGaMarks: (ids) => { const x = X(); x.gaMarks = ids; if (!sh.editingProps?.()) ctx.renderProps(); },
+      onGaMarks: (ids) => { const x = X(); x.gaMarks = ids; redrawPropsAfterSave(ctx); },
       onGaOpen: (id) => { const x = X(); nav(x, x.panel === 'buildings' && x.sel.kind === 'func' ? { kind: 'fga', func: x.sel.func, ga: id } : { kind: 'ga', ga: id }); },
       onGaDrop: (id, dt, more) => dropComOnGa(X(), id, dt, more && { ...more, title: gaHeadOf(X()) }),
       onGaMapDrop: (ids, dt) => { const x = X(); mapDrop(rootOf(x), { dt, targetGas: ids, targetTitle: gaHeadOf(x) }); },
@@ -551,7 +552,7 @@ export function createProjectRender(sh) {
       centerMid: Object.hasOwn(x, 'centerMid') && !!x.centerMid, centerMidSoft: x.centerMid === 'soft', onMidCentered: () => { x.centerMid = false; },
       assocSel: Object.hasOwn(x, 'assocSel') ? x.assocSel : null,
       onAssocSel: (key) => { x.assocSel = key; chosenRow(x); },
-      onAssocMarks: (keys) => { x.assocMarks = keys; if (!sh.editingProps?.()) ctx.renderProps(); },
+      onAssocMarks: (keys) => { x.assocMarks = keys; redrawPropsAfterSave(ctx); },
       assocWant: Object.hasOwn(x, 'assocWant') && x.assocWant?.ga === x.assocs?.ga && !x.assocsBusy ? x.assocWant.key : null, onAssocWanted: () => { x.assocWant = null; },
       devices: rows, deviceSel: x.tableSel, devicesDrop: deviceDrop(x).kind,
       centerTabs: tabs, center, lines: lineRows(x, center, lineData), segments: segmentRows(x), tabCounts: tabCountsOf(x, lineData), lineSel: x.lineSel,

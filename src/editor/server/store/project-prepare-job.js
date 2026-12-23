@@ -30,6 +30,7 @@ export async function runPrepareJob({ id, prepare: job, key, stop, port }) {
   let ctx = null;
   let answer = null;
   let held = false;
+  const readOnly = job.mode === 'facts' || job.mode === 'semantic';
   port.on('message', (m) => { if (m.id === id && m.hold !== undefined) { answer?.(m.hold); answer = null; } });
   const holdHost = async () => { held = await new Promise((resolve) => { answer = resolve; post({ hold: true }); }); return held; };
   const releaseHost = () => {
@@ -40,7 +41,7 @@ export async function runPrepareJob({ id, prepare: job, key, stop, port }) {
   };
   let out;
   try {
-    setDeferHold(() => level() > 1 || job.mode === 'facts');
+    setDeferHold(() => level() > 1 || readOnly);
     setTmpTag(job.tag);
     holdAlive(job.hostToken);
     const store = createProjects({
@@ -55,6 +56,7 @@ export async function runPrepareJob({ id, prepare: job, key, stop, port }) {
     let ids = null;
     if (job.mode === 'products') out = { result: await ctx.convertProducts(job.prj, { ...opts, stop: () => level() > 0 }) };
     else if (job.mode === 'facts') out = { result: await ctx.factsJob(job.prj, job.items ?? [], { stop: () => level() > 0 }) };
+    else if (job.mode === 'semantic') out = { result: await ctx.semanticJob(job.prj, { ...job.semantic, progress: opts.progress, stop: () => level() > 0 }) };
     else {
       const plan = await ctx.preparePlan(job.prj);
       out = { result: plan ? await ctx.runPrepare(job.prj, plan, { ...opts, signal: { get aborted() { return level() > 0; } }, planned: (x) => { ids = x; post({ planned: x }); } }) : { devices: { done: 0, total: 0, failed: 0 }, interrupted: level() > 0, ms: 0, longestMs: 0 } };
@@ -68,7 +70,7 @@ export async function runPrepareJob({ id, prepare: job, key, stop, port }) {
     out = e?.extra?.code === 'productsOld' && 'failed' in e.extra ? { done: { productsOld: plain(e.extra.failed) } }
       : { error: { message: String(e?.message ?? e), ...(Number.isInteger(e?.status) && typeof e.text === 'string' && { status: e.status, text: e.text, extra: plain(e.extra), params: plain(e.params) }) } };
   }
-  try { if (level() > 1 || job.mode === 'facts') discardDeferred(dir); else flushDeferred(dir); } catch (e) { console.warn(`Aufgeschobene Dateien nicht geschrieben (${e?.message ?? e}).`); }
+  try { if (level() > 1 || readOnly) discardDeferred(dir); else flushDeferred(dir); } catch (e) { console.warn(`Aufgeschobene Dateien nicht geschrieben (${e?.message ?? e}).`); }
   ctx?.keys.clear();
   if (secrets) for (const b of [secrets.cipher.key, secrets.cipher.salt, secrets.zip, secrets.plain]) b?.fill(0);
   post(out);

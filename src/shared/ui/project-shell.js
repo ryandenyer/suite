@@ -35,6 +35,7 @@ import { createProjectRouting } from './project-routing.js';
 import { createProjectViews } from './project-views.js';
 import { createProjectSwap } from './project-swap.js';
 import { createSettingsForms } from './project-props.js';
+import { createRenderPropsAfterSave, createSaveTracker } from './deferred-redraw.js';
 export { lineKind, lineIcon, tabLabels } from './project-kit.js';
 export { lineOf, nextFreeAddress };
 export { deviceLabel };
@@ -89,8 +90,10 @@ export function createProjectShell(ctx) {
   const roHome = () => (ctx.config.features?.start ? '#/start' : '#/');
   const tabKey = (prj, dev) => `prj:${prj}/${dev}`;
 
-  const renderSettings = createSettingsForms({ frozen: () => !!sh.frozen?.(P.active) });
-  Object.assign(sh, { renderSettings, api, RO, P, setStatus, statusMark, fieldRefusal, routeHint, quiet4xx, restoreStatus, linkDrag, roHome, tabKey });
+  const saves = createSaveTracker();
+  const renderSettings = createSettingsForms({ frozen: () => !!sh.frozen?.(P.active), track: saves.track });
+  ctx.renderPropsAfterSave = createRenderPropsAfterSave(ctx, saves);
+  Object.assign(sh, { renderSettings, saves, api, RO, P, setStatus, statusMark, fieldRefusal, routeHint, quiet4xx, restoreStatus, linkDrag, roHome, tabKey });
   Object.assign(sh, createProjectTreeData(sh));
   Object.assign(sh, createProjectHash(sh));
   Object.assign(sh, createProjectOpen(sh));

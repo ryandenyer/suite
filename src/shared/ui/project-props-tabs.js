@@ -23,6 +23,7 @@ import { resolveObjectPath, objectPathFor } from '../core/todo-path.js';
 import { insertTodos, moveAccomplishedTodo } from '../core/todo-edit.js';
 import { BUILDING_SELS, fmtDate, lineKind, rootOf, topoLabel } from './project-kit.js';
 import { projectOp, stepLabel as L, created } from './project-step.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString(locale()) : '');
 const devicesText = (n) => tn(n, '1 Gerät', '{n} Geräten');
@@ -115,7 +116,7 @@ export function createProjectPropsTabs(sh) {
       setStatus(e.message, e);
       return null;
     };
-    const changed = () => { ctx.renderProps(); sh.advancedChanged?.(id); };
+    const changed = () => { redrawPropsAfterSave(ctx); sh.advancedChanged?.(id); };
     const drafts = (d.todoDrafts ??= new Set());
     const upd = async (todoId, patch, { quiet = false } = {}) => {
       try {
@@ -484,7 +485,7 @@ export function createProjectPropsTabs(sh) {
       ...(k === 'area' ? [{ key: 'areaName', label: t('Bereichsname'), kind: 'text', value: x.areaName ?? '', readonly: RO }] : []),
       ...(k === 'backbone' ? backboneFields(d) : []),
     ], (key, v) => {
-      if (key === 'domainAddress') { const doa = doaCommit(v); if (doa === null || doa === x.domainAddress) { ctx.renderProps(); return null; } return commitLine(d, line, key, doa); }
+      if (key === 'domainAddress') { const doa = doaCommit(v); if (doa === null || doa === findLine(d.project.topology, line)?.domainAddress) { ctx.renderProps(); return null; } return commitLine(d, line, key, doa); }
       return BACKBONE_KEYS.has(key) ? commitBackboneValue(d, key, v) : commitLine(d, line, key, v);
     });
   }
@@ -508,12 +509,12 @@ export function createProjectPropsTabs(sh) {
       { key: 'medium', label: t('Medientyp'), kind: 'select', value: mediumOf(sg), options: mediumOptions('segment', parentOfLine(d.project.topology, line), sg), readonly: RO || isLegacyMedium(sg) },
       ...doaFields(sg, RO, () => commitSegment(d, line, no, 'domainAddress', freshDoa(d))),
     ], (key, v) => {
-      if (key === 'domainAddress') { const doa = doaCommit(v); if (doa === null || doa === sg.domainAddress) { ctx.renderProps(); return null; } return commitSegment(d, line, no, key, doa); }
+      if (key === 'domainAddress') { const doa = doaCommit(v); if (doa === null || doa === findSegment(findLine(d.project.topology, line), no)?.domainAddress) { ctx.renderProps(); return null; } return commitSegment(d, line, no, key, doa); }
       return commitSegment(d, line, no, key, v);
     });
   }
   const BACKBONE_KEYS = new Set(['networkLatency', 'ipMulticast', 'backboneSecurity', 'busAccess']);
-  const busConn = createBackboneConnection({ ctx, RO, editingProps: () => sh.editingProps?.() });
+  const busConn = createBackboneConnection({ ctx, RO });
   function backboneFields(d) {
     const lock = secureLock(d.project, 'secure', { viewer: RO });
     const latLock = secureLock(d.project, 'routingLatency', { viewer: RO });
@@ -545,6 +546,7 @@ export function createProjectPropsTabs(sh) {
     return node;
   }
 
+  const orReset = (p) => p.then((ok) => { if (ok === false) ctx.renderProps(); return ok; });
   const projectProps = (tab) => byRegion(() => propsOfSelection(tab));
   function propsOfSelection(tab) {
     if (tab === 'details') tab = 'info';
@@ -584,15 +586,15 @@ export function createProjectPropsTabs(sh) {
     const line = selectedLine(d);
     if (line) return lineProps(d, line, tab);
     if (isFolderSel(d.sel) && !(inGroups(d) && centerOf(d) === 'gas' && d.gaSel)) return SF.props(d);
-    if (inGroups(d)) return assocProps(d, tab) ?? G.props(d, tab, (id, body) => (Array.isArray(id) ? G.patchMany(d, id, body) : G.patch(d, id, body)), gaMultiIds(d) ?? (centerOf(d) === 'gas' && d.gaSel ? d.gaSel : null));
+    if (inGroups(d)) return assocProps(d, tab) ?? G.props(d, tab, (id, body) => orReset(Array.isArray(id) ? G.patchMany(d, id, body) : G.patch(d, id, body)), gaMultiIds(d) ?? (centerOf(d) === 'gas' && d.gaSel ? d.gaSel : null));
     const ft = functionTarget2(d);
-    if (ft?.kind === 'group') return (d.sel.kind === 'fga' && assocProps(d, tab)) || G.props(d, tab, (id, body) => G.patch(d, id, body), ft.id);
-    if (ft?.kind === 'function') return F.funcProps(d, ft.id, tab, async (id, body) => { await F.patchFunction(rootOf(d), id, body); renderWindow(d); if (!sh.editingProps()) ctx.renderProps(); });
-    if (ft?.kind === 'trade') return F.tradeProps(d, ft.id, tab, async (id, body) => { await F.patchTrade(rootOf(d), id, body); renderWindow(d); if (!sh.editingProps()) ctx.renderProps(); });
+    if (ft?.kind === 'group') return (d.sel.kind === 'fga' && assocProps(d, tab)) || G.props(d, tab, (id, body) => orReset(G.patch(d, id, body)), ft.id);
+    if (ft?.kind === 'function') return F.funcProps(d, ft.id, tab, (id, body) => orReset(F.patchFunction(rootOf(d), id, body).then((ok) => { renderWindow(d); redrawPropsAfterSave(ctx); return ok; })));
+    if (ft?.kind === 'trade') return F.tradeProps(d, ft.id, tab, (id, body) => orReset(F.patchTrade(rootOf(d), id, body).then((ok) => { renderWindow(d); redrawPropsAfterSave(ctx); return ok; })));
     if (d.panel === 'buildings' && (d.sel.kind === 'trades' || d.sel.kind === 'func')) return emptyNote();
     const rowSpace = centerOf(d) === 'spaces' && d.spaceSel ? d.spaceSel : null;
     if (d.panel === 'buildings' && (BUILDING_SELS.includes(d.sel.kind) || (d.sel.kind === 'root' && rowSpace))) {
-      const commit = (id, body) => B.patchSpace(d, id, body);
+      const commit = (id, body) => orReset(B.patchSpace(d, id, body));
       return B.props(d, tab, commit, rowSpace);
     }
     if (d.sel.kind === 'none') return el('div', 'details', {}, head(t('Keiner Linie zugewiesen'), t('Suchordner')), dsec(t('Geräte ohne physikalische Adresse'), [[t('Anzahl'), String(devicesOf(d).length)]]));

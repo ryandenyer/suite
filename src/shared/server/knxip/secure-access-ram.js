@@ -18,10 +18,10 @@ export function createSecureAccessRam() {
   };
   const checkKey = (key) => { if (typeof key !== 'string' || !KEY_RE.test(key)) throw new ConnectionError(400, 'Ungültige Verbindung.', { code: 'key' }); };
 
-  function note(tg, wrong) {
+  function note(tg, wrong, busy = null) {
     const m = KEY_RE.exec(tg?.key ?? '');
     if (!m) return;
-    pending = { key: tg.key, serial: tg.serial ? String(tg.serial).toUpperCase() : null, purpose: purposeOf(tg.purpose), ip: m[1], port: Number(m[2]), name: typeof tg.name === 'string' ? tg.name : '', wrong, canRemember: typeof tg.hostIa === 'string' && tg.hostIa !== '' };
+    pending = { key: tg.key, serial: tg.serial ? String(tg.serial).toUpperCase() : null, purpose: purposeOf(tg.purpose), ip: m[1], port: Number(m[2]), name: typeof tg.name === 'string' ? tg.name : '', wrong, canRemember: typeof tg.hostIa === 'string' && tg.hostIa !== '', ...(busy && { busy }) };
   }
 
   return {
@@ -29,9 +29,10 @@ export function createSecureAccessRam() {
       const id = slot(tg);
       const e = entries.get(id);
       if (!e) return null;
-      return { user: e.user, password: e.password, authCode: e.authCode, remember: e.remember === true, remembered: () => { e.remember = false; }, discard: () => { if (entries.get(id) === e) { entries.delete(id); note(tg, true); } } };
+      return { user: e.user, password: e.password, authCode: e.authCode, remember: e.remember === true, remembered: () => { e.remember = false; }, discard: ({ ask = true } = {}) => { if (entries.get(id) === e) { entries.delete(id); if (ask) note(tg, true); } } };
     },
     wrong: (tg) => note(tg, true),
+    more: (tg, { users = [], free = [], wrong = false } = {}) => note(tg, wrong === true, { users: [...users], free: [...free] }),
     miss: (tg) => { if (!(pending?.wrong && pending.key === tg?.key && pending.purpose === purposeOf(tg?.purpose))) note(tg, false); },
     pending: () => (pending ? { ...pending } : null),
     set(target, input) {

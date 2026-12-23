@@ -5,6 +5,7 @@ import { buildKeyring, readKeyring, keyringPasswordHash, KeyringReadError, BACKB
 import { format } from '../../core/i18n.js';
 import { createAttemptLimiter } from '../access/attempt-limiter.js';
 import { refusal } from '../access/password-gate.js';
+import { accessChain } from './secure-attempts.js';
 
 export class KeyringError extends Error {
   constructor(status, message, code, params = null, field = null) {
@@ -380,8 +381,8 @@ export function createKeyringStore({ file, bak, lock: lockFile, damaged, rename 
     const asManagement = mgmt ? { user: 1, password: mgmt.managementPassword, authCode: mgmt.authentication ?? null } : null;
     if (purpose === 'management') return asManagement;
     const own = m.interfaces.filter((i) => i.host === host && i.password && i.userId >= 2);
-    const hit = (tunnelIa && own.find((i) => i.individualAddress === tunnelIa)) || own[0];
-    return hit ? { user: hit.userId, password: hit.password, authCode: hit.authentication ?? null } : null;
+    const exact = tunnelIa ? own.find((i) => i.individualAddress === tunnelIa) : null;
+    return accessChain((exact ? [exact] : own).map((i) => ({ user: i.userId, password: i.password, authCode: i.authentication ?? null, ...(i.individualAddress && { tunnels: [i.individualAddress] }) })));
   }
 
   function moveAddresses({ serial = null, host, own = null, tunnels = [] } = {}) {

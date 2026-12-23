@@ -646,7 +646,7 @@ export function createApiClient({ transport, lang = () => 'de-DE', uiLang = SOUR
     return { blob: await r.blob(), name: data.fileName ?? fileNameFromHeader(r.headers.get('Content-Disposition')) ?? `${prj}.knxproj`, report: data.report ?? (kind === 'share' ? {} : []) };
   };
   const onlineIndexResult = (data) => data.result;
-  const exportJob = (prj, kind, body, opts) => runJob(prjPath(prj, `/${kind}/jobs`), (id) => prjPath(prj, `/${kind}/jobs/${enc(id)}`), body, { ...opts, kind: 'export' }, exportResult(prj, kind));
+  const exportJob = (prj, kind, body, opts) => runJob(prjPath(prj, `/${kind}/jobs${kind === 'semantic' ? langQuery(lang()) : ''}`), (id) => prjPath(prj, `/${kind}/jobs/${enc(id)}`), body, { ...opts, kind: 'export' }, exportResult(prj, kind));
 
   const pathSegmentsOk = (path) => path.split('/').every((x) => {
     if (x === '') return false;
@@ -661,7 +661,7 @@ export function createApiClient({ transport, lang = () => 'de-DE', uiLang = SOUR
     const o = { onProgress, signal, pollMs, id: entry.id };
     const plain = (kind, result, extra = {}) => pollJob(path, { ...o, ...extra, kind }, result);
     switch (entry.kind) {
-      case 'export': return plain('export', exportResult(prj, /(^|\/)share\/jobs\//.test(path) ? 'share' : 'export'));
+      case 'export': return plain('export', exportResult(prj, /(?:^|\/)(share|semantic)\/jobs\//.exec(path)?.[1] ?? 'export'));
       case 'password': return afterJob(prj, plain('password', passwordResult));
       case 'restore': return afterJob(prj, plain('restore', restoreResult));
       case 'upgrade': return afterJob(prj, plain('upgrade', upgradeResult));
@@ -1248,6 +1248,7 @@ export function createApiClient({ transport, lang = () => 'de-DE', uiLang = SOUR
         }
       },
       exportKnxproj: (prj, opts) => exportJob(prj, 'export', {}, opts),
+      exportSemantic: (prj, format, opts) => exportJob(prj, 'semantic', { format }, opts),
       shareKnxproj: (prj, { devices = [], name = '', omitNames = false, renumber = false } = {}, opts) =>
         exportJob(prj, 'share', { devices, name, ...(omitNames && { omitNames: true }), ...(renumber && { renumber: true }) }, opts),
       cover: (prj, tag) => asset(prjPath(prj, `/cover${tag ? `?v=${enc(tag)}` : ''}`)),
@@ -1407,6 +1408,7 @@ export function createApiClient({ transport, lang = () => 'de-DE', uiLang = SOUR
         move: (prj, id, data = {}) => call('POST', prjPath(prj, `/group-addresses/${enc(id)}/move`), data),
         associations: (prj, id) => call('GET', prjPath(prj, `/group-addresses/${enc(id)}/associations`)),
         lengths: (prj, gas) => (gas && !gas.length ? Promise.resolve({}) : call('GET', prjPath(prj, `/group-addresses/lengths${gas ? `?gas=${gas.map(enc).join(',')}` : ''}`))),
+        opcInfo: (prj) => call('GET', prjPath(prj, '/group-addresses/opc')),
         references: (prj, id) => call('GET', prjPath(prj, `/group-addresses/${enc(id)}/references`)),
         referencesMany: (prj, ids) => call('POST', prjPath(prj, '/group-addresses/references'), { ids }),
         importPlan: (prj, parsed) => call('POST', prjPath(prj, '/group-addresses/import/plan'), { parsed }),

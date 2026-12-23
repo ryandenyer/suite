@@ -6,6 +6,7 @@ import { dptText } from '../core/group-addresses.js';
 import { t } from './i18n.js';
 import { slotName } from './tunnel-slot.js';
 import { PRIORITY, rootOf } from './project-kit.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 export function createProjectGaData(sh) {
   const { ctx, api, linkDrag, P, quiet4xx, setStatus } = sh;
@@ -76,7 +77,7 @@ export function createProjectGaData(sh) {
         if (!groups && !ask.length && ctx.view !== 'device') return;
         if (groups) renderPanes(d, (p) => p.panel === 'groups');
         if (!userEditing()) for (const s of ask) sh.redrawDeviceOf?.(d, s);
-        if (!editingProps()) ctx.renderProps();
+        redrawPropsAfterSave(ctx);
       });
   }
   function dptsReady(x) {
@@ -94,7 +95,7 @@ export function createProjectGaData(sh) {
   function redrawGaLengths(d) {
     if (!isActive(d.id)) return;
     renderPanes(d, (p) => p.panel === 'groups');
-    if (!editingProps()) ctx.renderProps?.();
+    redrawPropsAfterSave(ctx);
   }
   function loadGaLengths(x, rows) {
     const d = rootOf(x);

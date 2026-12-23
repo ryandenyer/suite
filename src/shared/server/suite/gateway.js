@@ -413,7 +413,8 @@ export function createGateway({ apps = [], password = '', loginFirst = false, th
         }
         if (!updateCheck) return json(full(DISABLED_UPDATE));
         if (!sub) return json(full(updateCheck.state()));
-        return Promise.resolve(updateCheck.check({ force: true })).then((st) => json(full(st)), () => json(full(updateCheck.state())));
+        const includeTest = new URLSearchParams(query).get('test') === '1';
+        return Promise.resolve(updateCheck.check({ force: true, includeTest })).then((st) => json(full(st)), () => json(full(updateCheck.state())));
       }
       if (p === HEALTH_PATH) {
         if (!read) return replyError(res, 405, 'Method Not Allowed', { Allow: 'GET, HEAD' });

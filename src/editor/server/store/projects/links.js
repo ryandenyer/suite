@@ -59,13 +59,13 @@ export function createLinks(ctx) {
     };
     return modelOf;
   }
-  function associationModels(prj) {
+  function associationModels(prj, { exact = false } = {}) {
     const base = deviceModels(prj);
     const out = new Map();
     return (d) => {
       if (out.has(d.id)) return out.get(d.id);
       const keys = Object.keys(d.links ?? {});
-      const f = base.facts(d, keys, { exact: false });
+      const f = base.facts(d, keys, { exact });
       let r = null;
       if (f) {
         const visible = new Map();

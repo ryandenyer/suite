@@ -1052,6 +1052,8 @@ export default {
   'Ungültige Angabe „oldIas“.': 'Invalid value for "oldIas".',
   'Ungültige Angabe „state“.': 'Invalid value for "state".',
   'Ungültige Angabe „entry“.': 'Invalid value for "entry".',
+  'Unbekanntes Exportformat.': 'Unknown export format.',
+  'Der Export braucht mehr Arbeitsspeicher, als dafür vorgesehen ist ({mb} MB).': 'The export needs more memory than intended ({mb} MB).',
   'Das Projekt ist in einem Fenster geöffnet, das Mitbearbeiten ist dort nicht eingeschaltet.': 'The project is open in a window where joint editing is not turned on.',
   'Das Fenster mit dem Projekt antwortet nicht.': 'The window with the project does not answer.',
   'Eine andere Änderung läuft noch.': 'Another change is still running.',

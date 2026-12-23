@@ -4,7 +4,7 @@ import { freeRoots } from './group-free.js';
 import { encodeText } from './text-file.js';
 
 export const GA_EXPORT_FORMATS = ['xml', 'csv', 'tsv'];
-export const GA_EXPORT_CHARSET = { xml: 'utf-8-bom', csv: 'utf-8-bom', tsv: 'utf-8' };
+export const GA_EXPORT_CHARSET = { xml: 'utf-8-bom', csv: 'utf-8-bom', tsv: 'utf-8', esf: 'windows-1252' };
 export const TSV_FILE_NAME = 'openknx_ga.tsv';
 
 export class GaExportError extends Error {
@@ -15,6 +15,7 @@ export class GaExportError extends Error {
 }
 export const GA_EXPORT_TEXTS = {
   csvFree: N_('In der freien Gruppenadressansicht ist CSV nur mit „Nur Name“ oder „Kombiniert“ und der Adresse als Zahl möglich.'),
+  esfFree: N_('Der ESF-Export ist nur für zwei- und dreistufige Gruppenadressen möglich.'),
 };
 
 const byStart = (a, b) => a.start - b.start;
@@ -274,7 +275,42 @@ export function exportOpenKnxTsv(tree, { selection = null } = {}) {
   return `${lines.join('\n')}\n`;
 }
 
+const ESF_TYPES = {
+  1: "EIS 1 'Switching' (1 Bit)",
+  2: "EIS 8 'Scaling - control' (2 Bit)",
+  4: "EIS 2 'Dimming - control' (4 Bit)",
+  8: 'Uncertain (1 Byte)',
+  16: 'Uncertain (2 Byte)',
+  24: 'Uncertain (3 Byte)',
+  32: 'Uncertain (4 Byte)',
+  112: "EIS 15 'Character String' (14 Byte)",
+};
+const ESF_UNKNOWN = 'Unknown';
+const esfText = (v) => String(v ?? '').replace(/[\t\r\n]/g, ' ');
+
+export function exportGaEsf(tree, { info = {}, projectName = '', selection = null } = {}) {
+  const view = viewOf(tree);
+  if (view.style === 'Free') throw new GaExportError('esfFree', GA_EXPORT_TEXTS.esfFree);
+  const pathOf = (g) => [...g.chain.map((c, i) => esfText(c.node.name).replace(/\./g, i ? '-' : '_')), g.parts.join('/')].join('.');
+  const addresses = new Map(gasOf(view.roots).map((g) => [g.node.id, g.parts.join('/')]));
+  const lines = [esfText(projectName)];
+  let unlinked = 0;
+  for (const g of gasOf(selected(view, selection)).sort(byNumber)) {
+    const i = info && Object.hasOwn(info, g.node.id) ? info[g.node.id] : null;
+    if (!i) { unlinked++; continue; }
+    const listen = (i.listen ?? []).map((id) => addresses.get(id)).filter((a) => a !== undefined);
+    lines.push([pathOf(g), esfText(g.node.name), ESF_TYPES[i.bits] ?? ESF_UNKNOWN, i.priority ?? 'Low', listen.join(' ')].join('\t'));
+  }
+  return { text: lines.map((l) => `${l}\r\n`).join(''), unlinked };
+}
+
+export const esfLinkedCount = (text) => text.split('\r\n').length - 2;
+
+export function esfAutoCharset(text) {
+  return encodeText(text, GA_EXPORT_CHARSET.esf).unmappable.length ? 'utf-8' : GA_EXPORT_CHARSET.esf;
+}
+
 export function gaExportBytes(text, format, charset = GA_EXPORT_CHARSET[format]) {
-  if (!GA_EXPORT_FORMATS.includes(format)) throw new Error(`gaExportBytes: Format ${format} unbekannt`);
-  return encodeText(text, format === 'csv' ? charset : GA_EXPORT_CHARSET[format]);
+  if (!Object.hasOwn(GA_EXPORT_CHARSET, format)) throw new Error(`gaExportBytes: Format ${format} unbekannt`);
+  return encodeText(text, format === 'csv' || format === 'esf' ? charset : GA_EXPORT_CHARSET[format]);
 }

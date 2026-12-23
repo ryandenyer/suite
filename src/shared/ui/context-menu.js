@@ -9,8 +9,8 @@ export const fromTouchMenu = () => !!globalThis.document?.documentElement?.hasAt
 
 const noKey = (it) => (it.items ? { ...it, items: it.items.map(noKey) } : it.shortcut || it.gesture ? { ...it, shortcut: undefined, gesture: touchGesture(it.gesture) } : it);
 
-function operationCell(it) {
-  const cell = el('span', 'topology-menu-key');
+function operationCell(it, cls = 'topology-menu-key') {
+  const cell = el('span', cls);
   if (!(it.shortcut && it.gesture)) return appendOperation(document, cell, { keys: it.shortcut, gesture: it.gesture, icon: false });
   cell.classList.add('alternate');
   for (const part of [{ keys: it.shortcut }, { gesture: it.gesture, icon: false }]) cell.append(appendOperation(document, el('span', 'topology-menu-key-alt'), part));
@@ -39,7 +39,9 @@ export function placeExtras(own, extras) {
   return [...own, ...(own.length ? [{ separator: true }] : []), ...extras];
 }
 
-export function createContextMenu() {
+const CLASSES = { menu: 'topology-menu', item: 'topology-menu-item', icon: 'topology-menu-icon', label: 'topology-menu-label', key: 'topology-menu-key', arrow: 'topology-menu-arrow' };
+
+export function createContextMenu({ classes = CLASSES, subOffset = 3 } = {}) {
   let alive = true;
   let menu = null;
 
@@ -84,21 +86,21 @@ export function createContextMenu() {
       const lv = build(entry.it.items, depth + 1);
       lv.parentRow = entry.row;
       entry.row.classList.add('is-open');
-      place(lv.element, rr.right, rr.top - 3, levels[depth].element.getBoundingClientRect().left);
+      place(lv.element, rr.right, rr.top - subOffset, levels[depth].element.getBoundingClientRect().left);
       if (focus && lv.enabled.length) mark(lv, 0);
     }
     function build(entries, depth) {
-      const m = el('div', 'topology-menu' + (depth ? ' is-sub' : ''), { role: 'menu' });
+      const m = el('div', classes.menu + (depth ? ' is-sub' : ''), { role: 'menu' });
       const lv = { element: m, rows: [], enabled: [], active: -1, parentRow: null };
       levels[depth] = lv;
       for (const it of withoutStraySeparators(entries)) {
         if (it.separator) { m.append(el('div', 'topology-menu-sep', { role: 'separator' })); continue; }
         if (it.header) { m.append(el('div', 'topology-menu-header', { role: 'presentation' }, el('span', `topology-menu-icon mdi mdi-${it.icon} ${it.iconCls ?? ''}`.trim()), el('span', 'topology-menu-label', { text: it.label, title: it.label }))); continue; }
-        const row = el('div', 'topology-menu-item' + (it.disabled ? ' is-disabled' : '') + (it.items ? ' has-sub' : ''),
-          { role: 'menuitem', ...(it.action && { 'data-action': it.action }), title: it.title ?? '', 'aria-disabled': String(!!it.disabled), ...(it.items && { 'aria-haspopup': 'menu' }), ...(it.shortcut && { 'aria-keyshortcuts': ariaShortcut(it.shortcut) }) },
-          el('span', `topology-menu-icon mdi mdi-${it.icon} ${it.iconCls ?? ''}`.trim()), el('span', 'topology-menu-label', { text: it.label }),
-          ...(it.shortcut || it.gesture ? [operationCell(it)] : []),
-          ...(it.items ? [el('span', 'topology-menu-arrow mdi mdi-chevron-right')] : it.badge ? [el('span', `topology-menu-badge mdi mdi-${it.badge}`)] : []));
+        const row = el('div', classes.item + (it.disabled ? ' is-disabled' : '') + (it.items ? ' has-sub' : ''),
+          { role: 'menuitem', ...(it.action && { 'data-action': it.action }), title: it.title ?? '', ...((it.disabled || classes === CLASSES) && { 'aria-disabled': String(!!it.disabled) }), ...(it.items && { 'aria-haspopup': 'menu' }), ...(it.shortcut && { 'aria-keyshortcuts': ariaShortcut(it.shortcut) }) },
+          el('span', `${classes.icon} mdi mdi-${it.icon} ${it.iconCls ?? ''}`.trim()), el('span', classes.label, { text: it.label }),
+          ...(it.shortcut || it.gesture ? [operationCell(it, classes.key)] : []),
+          ...(it.items ? [el('span', `${classes.arrow} mdi mdi-chevron-right`)] : it.badge ? [el('span', `topology-menu-badge mdi mdi-${it.badge}`)] : []));
         const entry = { row, it };
         row.addEventListener('click', () => { if (it.hold) return; (it.items ? openSub(depth, entry, false) : pick(it)); });
         if (it.hold && !it.disabled) {

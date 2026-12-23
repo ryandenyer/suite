@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { N_ } from '../../../shared/core/i18n.js';
+import { suiteUserAgent } from '../../../shared/server/user-agent.mjs';
 import {
   PRODUCT_SEARCH_URL, PRODUCT_SEARCH_FILE_FILTER, PRODUCT_SEARCH_PAGE, PRODUCT_SEARCH_PAGE_MAX, PRODUCT_SEARCH_SEARCH_MIN, ProductSearchError, productSearchError, NO_TOKEN_TEXT, FORMAT_TEXT, fileItem, publicItem, manufacturersOfMaster,
 } from '../../core/product-search.js';
@@ -26,7 +27,7 @@ const num = (v, def, min, max) => { const n = Number(v); return Number.isFinite(
 
 export function createProductSearch({ token = () => '', masterOf = null, fetch = globalThis.fetch, version = '', baseUrl = PRODUCT_SEARCH_URL, now = Date.now, sleep = defaultSleep, log = () => {}, timeouts = {} } = {}) {
   const base = new URL(baseUrl);
-  const userAgent = `OpenKNX-Editor${version ? `/${version}` : ''} (catalog client)`;
+  const userAgent = suiteUserAgent(version);
   const searchTimeout = timeouts.search ?? SEARCH_TIMEOUT_MS;
   const fileTimeout = timeouts.file ?? FILE_TIMEOUT_MS;
   const hits = new Map();

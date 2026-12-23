@@ -7,6 +7,7 @@ const ARROW = 5;
 const GAP = 4;
 const EDGE = 4;
 const BLOCKING = '[role="menu"]';
+const menuOpen = (doc) => Array.from(doc.querySelectorAll(BLOCKING)).some((m) => !m.closest('[hidden]'));
 const MOUSE_DX = 12;
 const MOUSE_DY = 18;
 
@@ -120,6 +121,7 @@ export function createTooltips({ doc = document, delay = 500 } = {}) {
   let touch = false;
   let observer = null;
   let titleObs = null;
+  let stashed = [];
   let prevDescribed = null;
   let dead = false;
   let pt = null;
@@ -144,16 +146,20 @@ export function createTooltips({ doc = document, delay = 500 } = {}) {
     if (!el.getAttribute('title')) el.setAttribute('title', el.dataset.tooltipTitle);
     delete el.dataset.tooltipTitle;
   };
-  function watchTitle(el) {
+  const chainOf = (el) => {
+    const chain = [];
+    for (let n = el; n; n = n.parentElement) chain.push(n);
+    return chain;
+  };
+  function watchTitles(el) {
     if (!win.MutationObserver) return;
     titleObs = new win.MutationObserver(() => {
       if (el !== current) return;
-      const v = el.getAttribute('title');
-      if (v === null || v === '') return;
-      stash(el);
-      if (tip) refreshOpen();
+      const own = Boolean(el.getAttribute('title'));
+      stashed.forEach(stash);
+      if (own && tip) refreshOpen();
     });
-    titleObs.observe(el, { attributes: true, attributeFilter: ['title'] });
+    for (const n of stashed) titleObs.observe(n, { attributes: true, attributeFilter: ['title'] });
   }
   function refreshOpen() {
     const c = contentOf(current);
@@ -224,7 +230,7 @@ export function createTooltips({ doc = document, delay = 500 } = {}) {
 
   function show(el) {
     timer = 0;
-    if (dead || el !== current || !el.isConnected || doc.querySelector(BLOCKING)) return;
+    if (dead || el !== current || !el.isConnected || menuOpen(doc)) return;
     const c = contentOf(el);
     if (!c) return;
     tip = tipNode(c, doc);
@@ -250,7 +256,8 @@ export function createTooltips({ doc = document, delay = 500 } = {}) {
       tip = null;
       lastClosed = Date.now();
     }
-    unstash(current);
+    stashed.forEach(unstash);
+    stashed = [];
     current = null;
   }
 
@@ -261,8 +268,9 @@ export function createTooltips({ doc = document, delay = 500 } = {}) {
     const wasOpen = !slow && (Boolean(tip) || Date.now() - lastClosed < QUICK_MS);
     hide();
     current = el;
-    stash(el);
-    watchTitle(el);
+    stashed = chainOf(el);
+    stashed.forEach(stash);
+    watchTitles(el);
     watch();
     if (wasOpen) show(el); else timer = win.setTimeout(() => show(el), delayOf(el));
   }

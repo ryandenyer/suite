@@ -238,6 +238,13 @@ export default {
   'Verbindung fehlgeschlagen: {detail}': 'Connection failed: {detail}',
   'Das Gerät lehnt die Verbindung ab ({detail}).': 'The device rejects the connection ({detail}).',
   'Alle Tunnel der Schnittstelle sind belegt ({detail}) – bitte andere Verbindungen zu dieser Schnittstelle schließen oder etwas warten, bis die Schnittstelle nicht abgemeldete Verbindungen von selbst freigibt.': 'All tunnels of the interface are in use ({detail}) – please close other connections to this interface or wait a while until the interface releases connections that were not closed properly.',
+  'Der Tunnel {tunnels} (Benutzer {users}) ist belegt ({detail}). Freie Tunnel: {free} – dafür ist kein passender Zugang hinterlegt.': 'Tunnel {tunnels} (user {users}) is in use ({detail}). Free tunnels: {free} – no matching access is stored for them.',
+  'Die Tunnel {tunnels} (Benutzer {users}) sind belegt ({detail}). Freie Tunnel: {free} – dafür ist kein passender Zugang hinterlegt.': 'Tunnels {tunnels} (users {users}) are in use ({detail}). Free tunnels: {free} – no matching access is stored for them.',
+  'Der Tunnel von Benutzer {users} ist belegt ({detail}). Freie Tunnel: {free} – dafür ist kein passender Zugang hinterlegt.': 'The tunnel of user {users} is in use ({detail}). Free tunnels: {free} – no matching access is stored for them.',
+  'Die Tunnel der Benutzer {users} sind belegt ({detail}). Freie Tunnel: {free} – dafür ist kein passender Zugang hinterlegt.': 'The tunnels of users {users} are in use ({detail}). Free tunnels: {free} – no matching access is stored for them.',
+  'Der Tunnel von Benutzer {users} ist belegt ({detail}) – ein anderes Programm (z. B. ETS oder Home Assistant) kann ihn benutzen. Andere Tunnel der Schnittstelle können frei sein, für sie ist aber kein passender Zugang bekannt.': 'The tunnel of user {users} is in use ({detail}) – another program (e.g. ETS or Home Assistant) may be using it. Other tunnels of the interface may be free, but no matching access is known for them.',
+  'Die Tunnel der Benutzer {users} sind belegt ({detail}) – andere Programme (z. B. ETS oder Home Assistant) können sie benutzen. Andere Tunnel der Schnittstelle können frei sein, für sie ist aber kein passender Zugang bekannt.': 'The tunnels of users {users} are in use ({detail}) – other programs (e.g. ETS or Home Assistant) may be using them. Other tunnels of the interface may be free, but no matching access is known for them.',
+  'Tunnel belegt, Benutzer {users}': 'tunnel in use, user {users}',
   'Die Schnittstelle hat keine eindeutige Tunneladresse frei (E_NO_MORE_UNIQUE_CONNECTIONS).': 'The interface has no unique tunnelling address left (E_NO_MORE_UNIQUE_CONNECTIONS).',
   'Grund: {reasons}.': 'Reason: {reasons}.',
   'Offene Verbindungen des Editors zu dieser Schnittstelle: {list}.': 'Open connections of the editor to this interface: {list}.',
@@ -1024,6 +1031,8 @@ export default {
   'Diese Aktion steht nicht (mehr) im Telegramm-Protokoll.': 'This action is no longer in the telegram log.',
   'Zugang zur Secure-Schnittstelle': 'Secure Interface Access',
   'Passwort falsch – bitte Benutzer und Passwort prüfen.': 'Wrong password – please check user and password.',
+  'Die bekannten Zugänge zur Schnittstelle {interface} (KNX IP Secure) sind belegt (Benutzer {users}). Freie Tunnel: {free}. Bitte Benutzer und Passwort eines freien Tunnels eingeben. Die Angaben bleiben nur im Arbeitsspeicher und sind nach dem Neustart weg.':
+    'The known accesses to the interface {interface} (KNX IP Secure) are in use (user {users}). Free tunnels: {free}. Please enter the user and password of a free tunnel. The details are kept in memory only and are gone after a restart.',
   'Die Schnittstelle {interface} ist gesichert (KNX IP Secure), für sie ist kein Zugang bekannt. Die Angaben bleiben nur im Arbeitsspeicher und sind nach dem Neustart weg.':
     'The interface {interface} is secured (KNX IP Secure) and no access is known for it. The entries stay in memory only and are gone after a restart.',
   'Für die Geräteverwaltung der Schnittstelle gilt immer der Benutzer 1.': 'Device management of the interface always uses user 1.',

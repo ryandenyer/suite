@@ -12,6 +12,7 @@ import { N_ } from '../core/i18n.js';
 import { rootOf } from './project-kit.js';
 import { beginOp } from './project-step.js';
 import { deviceBusyText } from './device-busy-note.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const UNDO_APP = N_('Applikation gewechselt: {from} → {to}');
 const UNDO_APP_TO = N_('Applikation gewechselt auf {to}');
@@ -25,7 +26,6 @@ export function createProjectAppChange(sh) {
   const { ensureEntry } = sh;
   const { settingCharset } = sh;
   const { openDevice } = sh;
-  const { editingProps } = sh;
   const { undoLabel, undoWrap } = sh;
 
   const appLabel = (a) => appName(a, ctx.config?.lang?.());
@@ -56,7 +56,7 @@ export function createProjectAppChange(sh) {
   }
 
   function appChange(d, dv, app) {
-    if (!P.globalLoaded) { P.globalLoaded = true; api.catalog.list().then((g) => { P.global = g; if (!editingProps()) ctx.renderProps(); }, () => {}); }
+    if (!P.globalLoaded) { P.globalLoaded = true; api.catalog.list().then((g) => { P.global = g; redrawPropsAfterSave(ctx); }, () => {}); }
     const choices = appChoices(d, dv);
     const progBusy = sh.deviceBusy(d, dv.id);
     const busy = P.appBusy === dv.id || !!progBusy;

@@ -16,6 +16,7 @@ import { loadSettings, CHARSETS } from './settings-view.js';
 import { noteGone } from '../core/nearest-node.js';
 import { N_ } from '../core/i18n.js';
 import { projectOp, stepLabel as L } from './project-step.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const STEP_PROJECT_NAME = N_('Projekt umbenannt');
 const STEP_PROJECT_DESCRIPTION = N_('Projektbeschreibung geändert');
@@ -30,7 +31,6 @@ export function createProjectManage(sh) {
   const { closeProject, dropDeviceTabs, flushFailedText, flushProject, forgetHistory, isActive, openIds, refresh, saveOpen, takeProject } = sh;
   const { forgetPanes } = sh;
   const { renderWindow, syncTakeButton } = sh;
-  const editingProps = (...a) => sh.editingProps(...a);
   const openProjectFiles = (...a) => sh.openProjectFiles(...a);
   const routeProjects = (...a) => sh.routeProjects(...a);
   const showHome = (...a) => sh.showHome(...a);
@@ -144,7 +144,7 @@ export function createProjectManage(sh) {
       if (isLocked(e)) await reloadProject(id, { locked: true });
       return;
     }
-    if (!editingProps()) ctx.renderProps();
+    redrawPropsAfterSave(ctx);
   }
   async function refreshAfterProgram(id) {
     const d = P.data.get(id);
@@ -156,7 +156,7 @@ export function createProjectManage(sh) {
     syncDeviceTabs(d);
     if (isActive(id)) { try { renderWindow(d); } catch { } }
     if (isActive(id)) keepFocus(() => { try { redrawDevice(d); } catch { } });
-    ctx.renderProps();
+    redrawPropsAfterSave(ctx);
   }
   function keepFocus(fn) {
     const a = document.activeElement;
@@ -320,7 +320,11 @@ export function createProjectManage(sh) {
         onShare: (id) => ensureTransfer().shareProject(P.projects.find((x) => x.id === id), { isOpen: (x) => P.open.some((o) => o.id === x) }),
       }),
       onImport: (files) => ensureTransfer().importFiles(files),
-      onExport: (id) => ensureTransfer().exportProject(P.projects.find((x) => x.id === id), { isOpen: (x) => P.open.some((o) => o.id === x) }),
+      onExport: (id, format) => {
+        const prj = P.projects.find((x) => x.id === id);
+        const opts = { isOpen: (x) => P.open.some((o) => o.id === x) };
+        return format === 'knxproj' ? ensureTransfer().exportProject(prj, opts) : ensureTransfer().exportFile(prj, format, opts);
+      },
       coverSrc: (prj) => api.projects.cover(prj.id, prj.coverTag),
     });
     P.snapshots = RO ? null : createProjectSnapshots({
@@ -396,7 +400,7 @@ export function createProjectManage(sh) {
     if (at >= 0) P.projects[at] = { ...P.projects[at], tags: p.tags ?? [] };
     if (status) setStatus(t('Gespeichert.'));
     if (ctx.view === 'projects') await showHome();
-    else { renderWindow(d); ctx.renderTabs(); ctx.renderProps(); }
+    else { renderWindow(d); ctx.renderTabs(); if (status) redrawPropsAfterSave(ctx); else ctx.renderProps(); }
   }
   async function patchProject(id, body) {
     try {
@@ -497,7 +501,7 @@ export function createProjectManage(sh) {
     coverListing ??= api.projects.list().then((list) => {
       noteCoverTags(list);
       for (const x of P.data.keys()) if (!P.coverTags.has(x)) P.coverTags.set(x, null);
-      if (!editingProps()) ctx.renderProps();
+      redrawPropsAfterSave(ctx);
     }, () => { }).finally(() => { coverListing = null; });
     return null;
   }
@@ -526,12 +530,12 @@ export function createProjectManage(sh) {
       try { const p = await api.projects.get(id); if (req === d.refreshReq) takeProject(d, p); } catch { }
     }
     if (ctx.view === 'projects') await showHome();
-    else redrawCover(id);
+    else redrawCover(id, true);
   }
-  function redrawCover(id) {
+  function redrawCover(id, done = false) {
     const d = P.data.get(id);
     if (d && ctx.view !== 'projects') renderWindow(d);
-    ctx.renderProps();
+    if (done) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
 
   async function duplicateProject(id) {

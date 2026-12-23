@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { N_ } from '../../shared/core/i18n.js';
-import { USER_AGENT, MAX_REDIRECTS } from '../../shared/server/openknx-catalog/catalog-source.mjs';
+import { MAX_REDIRECTS } from '../../shared/server/openknx-catalog/catalog-source.mjs';
+import { SUITE_USER_AGENT } from '../../shared/server/user-agent.mjs';
 import { renameRetrySync } from '../../shared/server/rename-retry.mjs';
 import { ManagedError } from '../store/managed-store.mjs';
 import { crossSite } from './flash.mjs';
@@ -47,7 +48,7 @@ const TYPES = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'im
 const hash = (text) => crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 10);
 export const stemOf = (id) => `${String(id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60) || 'device'}-${hash(id)}`;
 
-export function createCatalogImages({ source, dir, fetchImpl = (...a) => globalThis.fetch(...a), access = null, timeoutMs = IMAGE_TIMEOUT_MS, maxBytes = MAX_IMAGE_BYTES, userAgent = USER_AGENT, log = () => {}, fsImpl = fs } = {}) {
+export function createCatalogImages({ source, dir, fetchImpl = (...a) => globalThis.fetch(...a), access = null, timeoutMs = IMAGE_TIMEOUT_MS, maxBytes = MAX_IMAGE_BYTES, userAgent = SUITE_USER_AGENT, log = () => {}, fsImpl = fs } = {}) {
   const move = renameRetrySync((from, to) => fsImpl.renameSync(from, to));
   const pending = new Map();
 

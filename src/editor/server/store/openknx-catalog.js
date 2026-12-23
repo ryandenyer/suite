@@ -5,6 +5,7 @@ import { dataLayout } from '../../../shared/repo/data-layout.mjs';
 import { buildCatalog } from '../../../shared/core/openknx-catalog-model.js';
 import { createCatalogSource } from '../../../shared/server/openknx-catalog/catalog-source.mjs';
 import { createAssetCache, AssetError } from '../../../shared/server/openknx-catalog/asset-cache.mjs';
+import { suiteUserAgent } from '../../../shared/server/user-agent.mjs';
 import { buildKnxprodFromRelease, knxprodNameOf } from '../../../shared/server/openknx-catalog/release-knxprod.js';
 
 export class OpenKnxCatalogError extends Error {
@@ -21,7 +22,7 @@ const isZip = (a) => /\.zip$/i.test(a.name) && a.url;
 
 export function createOpenKnxCatalog({ dataDir, fetch = globalThis.fetch, version = '', masterOf = null, log = () => {}, sourceOptions = {} } = {}) {
   if (!dataDir) throw new Error('createOpenKnxCatalog: dataDir fehlt');
-  const userAgent = `OpenKNX-Editor${version ? `/${version}` : ''}`;
+  const userAgent = suiteUserAgent(version);
   let source = null;
   let assets = null;
   const parts = () => {

@@ -211,6 +211,8 @@ function restoreRow(table, mem, host) {
   host.focus({ preventScroll: true });
 }
 
+export const hostScope = (host) => (host.id ? `#${host.id}` : host.classList.contains('split-body') ? '.split-body' : '');
+
 function buildColumnTable({ storeKey, columns, items, row, cls = '', lead = false, value = null, defaultSort = null, grouping = null, menuItems = null, onChange, scope = '', fitCells = false, presorted = false, emptyKeys = null, emptyText = '', virtual = false, host = null, orderRuns = null, sessionSort = false, fit = false, fitMemo = null, search = null, simple = false, store = null, rowKey = null, rowSig = null }) {
   const st = columnState(simple ? SIMPLE_KEY : storeKey, columns, defaultSort, null, simple ? false : sessionSort, simple ? store : null);
   if (simple) { delete st.reset; st.storeKey = storeKey; }
@@ -400,6 +402,19 @@ function buildColumnTable({ storeKey, columns, items, row, cls = '', lead = fals
     else shrinkTexts();
   };
   const relayout = () => (measured ? distribute() : applyWidths());
+  let fontsLate = false;
+  const remeasureLate = () => {
+    if (dead || !fontsLate || !rendered()) return;
+    fontsLate = false;
+    const scrolled = [];
+    for (let n = table.parentElement; n; n = n.parentElement) if (n.scrollLeft || n.scrollTop) scrolled.push([n, n.scrollLeft, n.scrollTop]);
+    for (const k of Object.keys(base)) delete base[k];
+    extra = {};
+    applyWidths();
+    measureBase();
+    distribute();
+    for (const [n, x, y] of scrolled) { n.scrollLeft = x; n.scrollTop = y; }
+  };
   applyWidths();
   let observer = null;
   let waiter = null;
@@ -417,9 +432,14 @@ function buildColumnTable({ storeKey, columns, items, row, cls = '', lead = fals
     measured = true;
     distribute();
     virt.calibrate();
+    if (!fit && globalThis.document?.fonts?.status === 'loading') { fontsLate = true; document.fonts.ready.then(remeasureLate); }
     if (typeof ResizeObserver === 'function' && table.parentElement) {
       const availNow = fit ? fitAvailOf : availOf;
-      observer = new ResizeObserver(() => { if (table.isConnected && table.getClientRects().length && availNow(table.parentElement) !== lastAvail) distribute(); });
+      observer = new ResizeObserver(() => {
+        if (!table.isConnected || !table.getClientRects().length) return;
+        if (fontsLate && document.fonts.status !== 'loading') remeasureLate();
+        else if (availNow(table.parentElement) !== lastAvail) distribute();
+      });
       observer.observe(table.parentElement);
     }
   };

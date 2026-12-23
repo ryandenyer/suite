@@ -3,6 +3,7 @@ import path from 'node:path';
 import { writeFileAtomicDurable } from '../durable-write.js';
 import { UpdateFailure, classifyError, knownErrorCode } from '../../core/update-errors.js';
 import { parseAssets, findAsset, needsFile, ASSETS_FILE } from './release-assets.js';
+import { suiteUserAgent } from '../user-agent.mjs';
 
 export const FEED_URL = 'https://github.com/OpenKNX/suite/releases.atom';
 export const RELEASES_URL = 'https://github.com/OpenKNX/suite/releases';
@@ -10,7 +11,6 @@ export const LATEST_URL = `${RELEASES_URL}/latest`;
 export const DOWNLOAD_URL = `${RELEASES_URL}/download/`;
 const MAX_ASSETS_BYTES = 256 * 1024;
 const MAX_PROBES = 10;
-export const USER_AGENT = 'OpenKNX-Suite';
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const RETRY_MS = 60 * 60 * 1000;
 export const FORCE_MIN_MS = 5000;
@@ -45,6 +45,7 @@ export function versionKey(version) {
 }
 export const versionOfTag = (tag) => String(tag).replace(/^test\//, '').replace(/^(\d{4})-(\d{2})-(\d{2})-/, '$1.$2.$3-');
 export const channelOfTag = (tag) => (String(tag).startsWith('test/') ? 'test' : 'release');
+const offeredTo = (channel, tag, includeTest) => channel === 'test' || includeTest || channelOfTag(tag) === channel;
 export const releaseUrl = (tag) => `${RELEASES_URL}/tag/${tag}`;
 
 export function parseFeed(xml) {
@@ -68,9 +69,12 @@ export function createUpdateCheck({
   feedUrl = FEED_URL, latestUrl = LATEST_URL, downloadUrl = DOWNLOAD_URL, intervalMs = CHECK_INTERVAL_MS, retryMs = RETRY_MS, forceMinMs = FORCE_MIN_MS, timeoutMs = TIMEOUT_MS,
 } = {}) {
   const enabled = CHANNELS.includes(channel) && DISTRIBUTIONS.includes(distribution) && versionKey(current) !== null && typeof fetchImpl === 'function';
+  const userAgent = suiteUserAgent(current);
   let cache = { checkedAt: null, attemptedAt: null, etag: null, releases: [], found: {}, absent: [], error: null };
   let loaded = false;
   let running = null;
+  let includeTest = false;
+  let checkedWithTest = false;
   let timer = null;
   let stopped = false;
   let controller = null;
@@ -116,17 +120,17 @@ export function createUpdateCheck({
     const base = { enabled, channel: enabled ? channel : '', distribution: enabled ? distribution : '', current: versionKey(current) ? current : String(current || ''), latest: null, newer: 0, listUrl: RELEASES_URL, checkedAt: null, checking: running !== null, error: null };
     if (!enabled) return base;
     const cur = versionKey(current);
-    const known = cache.releases.filter((r) => channelOfTag(r.tag) === channel && tagKey(r.tag) > cur && !cache.absent.includes(r.tag)).sort((a, b) => (tagKey(b.tag) < tagKey(a.tag) ? -1 : 1));
+    const known = cache.releases.filter((r) => offeredTo(channel, r.tag, includeTest) && tagKey(r.tag) > cur && !cache.absent.includes(r.tag)).sort((a, b) => (tagKey(b.tag) < tagKey(a.tag) ? -1 : 1));
     const first = known.findIndex((r) => cache.found[r.tag]);
     const newer = first < 0 ? [] : known.slice(first);
     return {
       ...base, newer: newer.length, checkedAt: cache.checkedAt, error: knownErrorCode(cache.error),
-      latest: newer.length ? { version: versionOfTag(newer[0].tag), tag: newer[0].tag, url: releaseUrl(newer[0].tag) } : null,
+      latest: newer.length ? { version: versionOfTag(newer[0].tag), tag: newer[0].tag, url: releaseUrl(newer[0].tag), channel: channelOfTag(newer[0].tag) } : null,
     };
   }
 
   async function get(url, what, init = {}) {
-    const headers = { 'User-Agent': USER_AGENT, ...(init.headers ?? {}) };
+    const headers = { 'User-Agent': userAgent, ...(init.headers ?? {}) };
     let res;
     try { res = await fetchImpl(url, { ...init, headers, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]) }); } catch (e) { throw new UpdateFailure(classifyError(e), `${what}: ${e?.message ?? e}`); }
     return res;
@@ -169,9 +173,9 @@ export function createUpdateCheck({
     return needsFile(distribution) ? findAsset(parsed.assets, distribution, arch) !== null : true;
   }
 
-  async function verifyCandidates() {
+  async function verifyCandidates(withTest) {
     const cur = versionKey(current);
-    const candidates = cache.releases.filter((r) => channelOfTag(r.tag) === channel && tagKey(r.tag) > cur).sort((x, y) => (tagKey(y.tag) < tagKey(x.tag) ? -1 : 1)).map((r) => r.tag);
+    const candidates = cache.releases.filter((r) => offeredTo(channel, r.tag, withTest) && tagKey(r.tag) > cur).sort((x, y) => (tagKey(y.tag) < tagKey(x.tag) ? -1 : 1)).map((r) => r.tag);
     const absent = [];
     let probes = 0;
     for (const tag of candidates) {
@@ -185,10 +189,10 @@ export function createUpdateCheck({
     for (const t of Object.keys(cache.found)) if (!cache.releases.some((r) => r.tag === t)) delete cache.found[t];
   }
 
-  async function request() {
+  async function request(withTest) {
     await requestFeed();
-    if (channel === 'release') await requestLatest();
-    await verifyCandidates();
+    await requestLatest();
+    await verifyCandidates(withTest);
     cache.error = null;
     cache.checkedAt = now();
   }
@@ -196,7 +200,8 @@ export function createUpdateCheck({
   async function doCheck() {
     controller = new AbortController();
     cache.attemptedAt = now();
-    try { await request(); } catch (e) {
+    checkedWithTest = includeTest;
+    try { await request(checkedWithTest); } catch (e) {
       if (stopped) return undefined;
       cache.error = classifyError(e);
       log(`Note: update check failed: ${cache.error}: ${String(e?.message ?? e).slice(0, 200)}`);
@@ -206,12 +211,17 @@ export function createUpdateCheck({
     return undefined;
   }
 
-  async function check({ force = false, startup = false } = {}) {
+  async function check({ force = false, startup = false, includeTest: withTest = false } = {}) {
     if (!enabled || stopped) return state();
     load();
-    if (running) { await running; return state(); }
+    if (force) includeTest = channel !== 'test' && Boolean(withTest);
+    while (running) {
+      const covered = !force || checkedWithTest === includeTest;
+      await running;
+      if (covered || stopped) return state();
+    }
     if (!force && !(startup ? stale() : due())) return state();
-    if (force && cache.attemptedAt !== null && now() - cache.attemptedAt < forceMinMs) return state();
+    if (force && checkedWithTest === includeTest && cache.attemptedAt !== null && now() - cache.attemptedAt < forceMinMs) return state();
     running = doCheck().finally(() => { running = null; controller = null; });
     await running;
     return state();

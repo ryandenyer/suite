@@ -46,6 +46,10 @@
 .home-menu .home-menu-item[aria-disabled="true"] .home-menu-key { color: var(--color-menu-disabled); }
 .home-menu .home-menu-item:hover .home-menu-key { color: inherit; }
 .home-menu-icon.is-danger { color: var(--color-menu-danger); }
+.home-menu .home-menu-item.is-active, .home-menu .home-menu-item.is-open { background: var(--color-menu-open); color: var(--color-menu-open-text); }
+.home-menu .home-menu-item.is-disabled { opacity: 1; }
+.home-menu-arrow { margin-left: 16px; font-size: var(--size-icon); }
+.home-menu .home-menu-key .tip-keychip { margin-left: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
 .project-tile.is-upgrading { cursor: default; }
 .project-tile.is-upgrading .tile-image { opacity: .5; }
 .project-tile.is-upgrading .tile-name { color: var(--color-text-tab); }

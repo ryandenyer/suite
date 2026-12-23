@@ -29,6 +29,7 @@ export function groupRoutes({ app, json, P, projects, busyGuard, guardDevice, gu
     const gas = q === undefined ? undefined : typeof q === 'string' ? q.split(',') : null;
     res.json(projects.groupAddressLengths(req.params.prj, gas === null ? [] : gas));
   }));
+  app.get(`${G}/opc`, handle((req, res) => res.json(projects.groupAddressOpcInfo(req.params.prj))));
   app.get(`${G}/:id/references`, handle((req, res) => res.json(projects.groupAddressReferences(req.params.prj, req.params.id))));
   app.post(`${G}/references`, json, handle((req, res) => {
     const ids = req.body?.ids;

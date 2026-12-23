@@ -22,7 +22,7 @@ import { child, kids } from '../../../../shared/core/xml.js';
 import { serialText } from '../../../../shared/core/project-info.js';
 import { N_ } from '../../../../shared/core/i18n.js';
 import { secureTunnelSlots, tunnelPasswordShown } from '../../../../shared/core/tunnel-security.js';
-import { tunnelsOf } from '../../../../shared/core/tunnels.js';
+import { tunnelsOf, tunnelAddressText } from '../../../../shared/core/tunnels.js';
 import { now, StoreError } from './base.js';
 import { resetMediumConfig } from './checks.js';
 import { randomKey } from '../../../../shared/core/knxproj-write.js';
@@ -31,6 +31,7 @@ import { securedOf } from './xml-write.js';
 import { background, rethrowFrozen } from './xml-doc.js';
 import { journalStats } from './journal.js';
 import { projectRoot } from '../../../../shared/server/product-places.js';
+import { accessChain } from '../../../../shared/server/knx-secure/secure-attempts.js';
 import { META_VERSION, deviceProduct } from '../../../../shared/core/meta.js';
 import { derivedFresh } from './derive.js';
 
@@ -92,13 +93,13 @@ export function createSecurity(ctx) {
       const slots = list.map((t, i) => ({ t, i })).filter(({ t }) => t.bus !== undefined && t.host !== true && t.busType === 'Tunneling');
       if (!slots.length && d.ipSecurity === undefined) continue;
       const pw = currentPasswords(prj, d);
-      let tunnel = null;
+      const logins = [];
       for (const { t, i } of slots) {
-        if (tunnel) break;
         const password = tunnelPasswordOf(prj, p, d, t);
         const login = password ? tunnelLoginOf(prj, p, d, i, pw) : null;
-        if (login) tunnel = { user: login.user, password: login.password, authCode: pw.authenticationCode ?? null };
+        if (login) logins.push({ user: login.user, password: login.password, authCode: pw.authenticationCode ?? null, ...(d.address && Number.isInteger(t.address) && { tunnels: [tunnelAddressText(d, t)] }) });
       }
+      const tunnel = accessChain(logins);
       const management = pw.managementPassword || pw.authenticationCode ? { user: 1, password: pw.managementPassword ?? '', authCode: pw.authenticationCode ?? null } : null;
       if (!tunnel && !management) continue;
       out.push({ serial: String(d.serialNumber).toUpperCase(), tunnel, management });
@@ -119,7 +120,7 @@ export function createSecurity(ctx) {
     for (const e of entries ?? []) {
       if (e.serial !== want) continue;
       const a = purpose !== 'management' ? (e.tunnel ?? e.management) : e.management;
-      if (a) return { ...a };
+      if (a) return structuredClone(a);
     }
     return null;
   };
@@ -629,7 +630,7 @@ export function createSecurity(ctx) {
   function cloudTunnelAccess(prj, serial) {
     const info = projectInfos().find((p) => p.id === prj);
     const e = info && cachedAccess(info)?.find((x) => x.serial === serial && x.tunnel);
-    return e ? { ...e.tunnel } : null;
+    return e ? structuredClone(e.tunnel) : null;
   }
   const cloudToolKey = (prj, serial) => cloudEntries(prj).find(({ d }) => d.serialNumber.toUpperCase() === serial)?.key ?? null;
 

@@ -160,7 +160,7 @@ export function createCatalogView({ host, store, toolsHost = null, initial = nul
   const main = el('section', 'cat-main devices-main', {}, details);
   const props = createCatalogProps({
     store, menu,
-    onOpenDevice: (id) => place({ group: 'devices', sub: id }), knowsDevice: (id) => Boolean(ensureModel()?.deviceOf(id)),
+    onOpenDevice: (id) => place({ group: 'devices', sub: id }), knowsDevice: (id) => Boolean(ensureModel()?.deviceOf(id)), nameOfDevice: (id) => ensureModel()?.deviceOf(id)?.name ?? null,
     deviceApps: (dev) => deviceRows(ensureModel(), dev), onShowApp: (row) => showAppOfRow(row),
     onOpenApp: (key) => navigate(repoKey(key)), knowsApp: (key) => Boolean(ensureModel()?.appOfKey(key)), labelOfApp: (key) => labelOfKey(key),
     onError: (e, name) => { if (alive) messageBox(t('„{name}“ konnte nicht heruntergeladen werden: {reason}', { name, reason: errorText(e) }), { title: t('Download fehlgeschlagen'), kind: 'error' }); },
@@ -201,9 +201,10 @@ export function createCatalogView({ host, store, toolsHost = null, initial = nul
   const appNode = (app, key = repoKey(app.key), badge = null) => ({ key, ...(badge ? { badge } : {}), label: app.label ?? app.key, icon: appIcon(app), title: [app.description, idsText(app), app.archived ? t('Archiviert') : '', app.status === 'deprecated' ? t('Veraltet') : '', app.supersededBy ? t('Ersetzt durch {key}', { key: ensureModel()?.labelOf?.(app.supersededBy) ?? app.supersededBy }) : ''].filter(Boolean).join('\n') });
   const devNode = (d) => ({ key: devKey(d.id), label: d.name, icon: deviceIcon(d), title: [d.description, d.status === 'deprecated' ? statusText('deprecated') : ''].filter(Boolean).join('\n') });
   const inDevGroup = (key) => (d) => isDevAllKey(key) || categoryValue(d) === catValueOf(key);
+  const releasedDevices = (m, opts) => sortedDevices({ devices: m?.releasedDevices }, opts);
   function deviceNodes(m) {
     const q = deviceQuery(query);
-    const shown = sortedDevices(m, { hit: (d) => deviceHit(d, q) });
+    const shown = releasedDevices(m, { hit: (d) => deviceHit(d, q) });
     const all = shown.length ? [{ key: devCatKey(DEV_ALL), label: t('Alle'), icon: groupIcon(devCatKey(DEV_ALL)), indent: true, count: shown.length }] : [];
     return [...all, ...categoryGroups(shown).map((g) => ({ key: devCatKey(g.value), label: g.label, icon: groupIcon(devCatKey(g.value)), collapsible: true, count: g.items.length, kids: g.items.map(devNode) }))];
   }
@@ -214,8 +215,9 @@ export function createCatalogView({ host, store, toolsHost = null, initial = nul
     const q = appQuery(query);
     const iq = importQuery(query);
     const hit = (a) => appHit(a, q);
+    const released = new Set(m.releasedApps);
     const starOf = (a) => (favSet().has(a.key) ? 'star' : null);
-    const { imports: imps, favorites: favs, categories } = groupApps(m, { favorites: store.state.favorites ?? [], imports: importsList(), hit, hitImport: (i) => importHit(i, iq, impApp(i)) });
+    const { imports: imps, favorites: favs, categories } = groupApps(m, { favorites: store.state.favorites ?? [], imports: importsList(), hit, hitImport: (i) => importHit(i, iq, impApp(i)), keep: (a) => released.has(a) });
     return [
       ...(imps.length ? [{ key: GROUP_IMPORTED, label: t('Importiert'), icon: GROUP_ICON[GROUP_IMPORTED], indent: true, count: imps.length }] : []),
       ...(favs.length ? [{ key: GROUP_FAVORITES, label: t('Favoriten'), icon: GROUP_ICON[GROUP_FAVORITES], collapsible: true, count: favs.length, kids: favs.map((a) => appNode(a, favKey(a.key))) }] : []),
@@ -598,9 +600,9 @@ export function createCatalogView({ host, store, toolsHost = null, initial = nul
     const isDev = isDevCatKey(selected);
     const q = appQuery(query);
     const inGroup = isDev ? inDevGroup(selected) : (a) => categoryValue(a) === catValueOf(selected);
-    if (isDev) deviceBar.setChoices(sortedDevices(m).filter(inGroup));
-    const items = isDev ? sortedDevices(m, { hit: (d) => deviceBar.match(d) }).filter(inGroup)
-      : (selected === GROUP_FAVORITES ? favApps() : sortedApps(m.apps.filter(inGroup))).filter((a) => appHit(a, q));
+    if (isDev) deviceBar.setChoices(releasedDevices(m).filter(inGroup));
+    const items = isDev ? releasedDevices(m, { hit: (d) => deviceBar.match(d) }).filter(inGroup)
+      : (selected === GROUP_FAVORITES ? favApps() : sortedApps(m.releasedApps.filter(inGroup))).filter((a) => appHit(a, q));
     if (!items.length) return [el('p', 'empty-hint', { text: t('Keine Treffer.') })];
     const idOf = (it) => (isDev ? it.id : it.key);
     const byId = new Map(items.map((it) => [idOf(it), it]));
@@ -798,14 +800,14 @@ export function createCatalogView({ host, store, toolsHost = null, initial = nul
 
   function normalize(key) {
     const m = ensureModel();
-    const firstCategory = () => { const g = m ? categoryGroups(m.apps)[0] : null; return g ? catKey(g.value) : GROUP_LISTED; };
+    const firstCategory = () => { const g = m ? categoryGroups(m.releasedApps)[0] : null; return g ? catKey(g.value) : GROUP_LISTED; };
     if (key === GROUP_LISTED) return m ? firstCategory() : key;
-    if (isCatKey(key)) return !m || m.apps.some((a) => categoryValue(a) === catValueOf(key)) ? key : firstCategory();
+    if (isCatKey(key)) return !m || m.releasedApps.some((a) => categoryValue(a) === catValueOf(key)) ? key : firstCategory();
     if (isDevKey(key)) {
       if (!m) return key;
       if (key.startsWith('dev:') && m.deviceOf(key.slice(4))) return key;
-      if (isDevCatKey(key) && m.devices.some(inDevGroup(key))) return key;
-      const first = categoryGroups(sortedDevices(m))[0]?.items[0];
+      if (isDevCatKey(key) && m.releasedDevices.some(inDevGroup(key))) return key;
+      const first = categoryGroups(releasedDevices(m))[0]?.items[0];
       return first ? devKey(first.id) : GROUP_DEVICES;
     }
     if (key === GROUP_FAVORITES) return !favReady || !m || favApps().length ? key : firstCategory();
@@ -839,7 +841,7 @@ export function createCatalogView({ host, store, toolsHost = null, initial = nul
         if (dev) return { kind: 'device', dev };
         if (app) return { kind: 'app', app, release: null, asset: null };
       }
-      const list = selected === GROUP_FAVORITES ? favApps() : isDevCatKey(selected) ? (m?.devices ?? []).filter(inDevGroup(selected)) : (m?.apps ?? []).filter((a) => categoryValue(a) === catValueOf(selected));
+      const list = selected === GROUP_FAVORITES ? favApps() : isDevCatKey(selected) ? (m?.releasedDevices ?? []).filter(inDevGroup(selected)) : (m?.releasedApps ?? []).filter((a) => categoryValue(a) === catValueOf(selected));
       return { kind: 'group', title: groupLabel(selected), count: list.length };
     }
     const app = appOfKey(selected);

@@ -268,6 +268,7 @@ export function createProjectBuildings(deps) {
   }
 
   async function patchSpace(d, id, body) {
+    let ok = false;
     try {
       const s = spaceOf(d, id);
       const key = Object.keys(body)[0];
@@ -279,8 +280,10 @@ export function createProjectBuildings(deps) {
       }, () => api.projects.buildings.updateSpace(d.id, id, body));
       await refresh(d);
       setStatus(t('Gespeichert.'));
+      ok = true;
     } catch (e) { setStatus(e.message, e); }
     render(d);
+    return ok;
   }
 
   async function renameSpace(d, id) {

@@ -13,6 +13,7 @@ import { N_ } from '../core/i18n.js';
 import { OK, lineKind, rootOf, topoLabel, addressTakenText } from './project-kit.js';
 import { isMulticastAddress } from '../core/backbone-security.js';
 import { projectOp, beginOp, stepLabel as L, stepSel, created } from './project-step.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const UNDO_FIELD_LABELS = {
   name: N_('Gerätename geändert'), description: N_('Geräteeinstellungen geändert'), status: N_('Geräteeinstellungen geändert'),
@@ -146,9 +147,10 @@ export function createProjectTopologyEdit(sh) {
       await projectOp(api, { label: L(key === 'secureCommissioning' ? UNDO_SECURE_COMMISSIONING : UNDO_DEVICE_SETTINGS), object: { kind: 'device', id: devId, text: dv ? deviceLabel(dv) : '' }, jump: { view: 'device', dev: devId, kind: 'device', focus: { kind: 'prop', key } } }, save);
     }
     const now = (key === 'address' || key === 'line') ? d.project.devices.find((x) => x.id === devId) : null;
-    if (saved && now && deviceLine(now) !== oldLine) showDevice(d.lowerOpen && d.focus === 'lower' ? d.lower : d, devId);
+    const moved = saved && now && deviceLine(now) !== oldLine;
+    if (moved) showDevice(d.lowerOpen && d.focus === 'lower' ? d.lower : d, devId);
     renderWindow(d);
-    ctx.renderProps();
+    if (saved && !moved) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
 
   function openCatalog(x) {
@@ -241,15 +243,17 @@ export function createProjectTopologyEdit(sh) {
   }
 
   async function patchSegment(d, line, no, body) {
+    let saved = false;
     try {
       const nm = segLabel(d, line, no);
       await projectOp(api, { label: L(UNDO_SEGMENT_CHANGED, { name: nm }), object: { kind: 'line', id: line, text: nm }, jump: { ...segJump(line, no), focus: { kind: 'prop', key: Object.keys(body)[0] } } },
         () => api.projects.topology.updateSegment(d.id, line, no, body));
       await refresh(d);
+      saved = true;
       setStatus(t('Gespeichert.'));
     } catch (e) { setStatus(e.message, fieldRefusal(e, false)); }
     renderWindow(d);
-    ctx.renderProps();
+    if (saved) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
   const commitSegment = async (d, line, no, key, value) => {
     line = liveLine(d, line);
@@ -351,6 +355,7 @@ export function createProjectTopologyEdit(sh) {
     const k = lineKind(line);
     const b = +line.split('.')[0];
     let next = line;
+    let saved = false;
     try {
       const nm = topoLabel(d.project.topology, line);
       const newLine = 'address' in body ? (k === 'line' ? String(body.address) : `${body.address}.0`) : null;
@@ -365,6 +370,7 @@ export function createProjectTopologyEdit(sh) {
       });
       await refresh(d);
       syncDeviceTabs(d);
+      saved = true;
       setStatus(t('Gespeichert.'));
     } catch (e) { setStatus(e.message, fieldRefusal(e, 'address' in body)); }
     if (next !== line) {
@@ -385,7 +391,7 @@ export function createProjectTopologyEdit(sh) {
       } finally { for (const l of old) names.delete(l); }
     }
     renderWindow(d);
-    ctx.renderProps();
+    if (saved && next === line) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
 
   async function commitLine(d, line, key, value) {
@@ -409,6 +415,7 @@ export function createProjectTopologyEdit(sh) {
       ctx.renderProps();
       return;
     }
+    let saved = false;
     try {
       await projectOp(api, {
         label: L(key === 'ipMulticast' ? UNDO_BACKBONE_MULTICAST : key === 'networkLatency' ? UNDO_BACKBONE_LATENCY : key === 'backboneBusAccess' ? UNDO_BACKBONE_CONNECTION : UNDO_BACKBONE_SECURITY),
@@ -416,10 +423,11 @@ export function createProjectTopologyEdit(sh) {
       }, () => api.projects.update(d.id, { [key]: key === 'ipMulticast' ? String(value).trim() : value }));
       await refresh(d);
       syncDeviceTabs(d);
+      saved = true;
       setStatus(t('Gespeichert.'));
     } catch (e) { setStatus(e.message, fieldRefusal(e, true)); }
     renderWindow(d);
-    ctx.renderProps();
+    if (saved) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
 
   async function renameLine(d, line) {

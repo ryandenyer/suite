@@ -16,6 +16,7 @@ const clean = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 export function addressChoice(node) {
   if (!node || node.kind !== 'device') return { address: null, source: null, reported: null, set: null, conflict: false };
   const reported = clean((node.live ? foundFields(node.live).address : null) ?? (node.found ? foundFields(node.found).address : null));
+  if (node.reportedOnly) return { address: reported, source: reported ? 'reported' : null, reported, set: null, project: null, conflict: false };
   const set = clean(node.managed?.pa);
   const seen = clean(node.managed?.address);
   const project = clean(node.live?.project?.address ?? node.found?.project?.address);
@@ -61,6 +62,10 @@ function reasonOf(node, state) {
   const address = addressOf(node);
   const problem = addressProblem(address);
   if (problem) return t(PROBLEMS[problem], undefined);
+  return connectionReason(state);
+}
+
+export function connectionReason(state) {
   const kind = knxKind(state?.knxActive ?? null);
   if (kind === 'none') return t(NO_CONNECTION);
   if (kind === 'routing' && state?.knxKeyMissing) return t(ROUTING_KEY);

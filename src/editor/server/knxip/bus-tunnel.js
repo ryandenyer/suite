@@ -7,7 +7,9 @@ import { createTunnelEngine } from '../../../shared/server/knxip/tunnel-engine.j
 import { parseLData } from '../../../shared/core/line-scan.js';
 import { rfLinkFrame } from '../../core/cemi-rf.js';
 import { openSecureSocket } from '../../../shared/server/knx-secure/ip-secure-tunnel.js';
+import { tryAccesses, closeSecure } from '../../../shared/server/knx-secure/secure-attempts.js';
 import { openTcpSocket } from '../../../shared/server/knxip/tcp-socket.js';
+import { tunnelOccupancy } from '../../../shared/server/knxip/tunnel-occupancy.js';
 import { TCP_ROUTE_BACK_HPAI } from '../../../shared/server/knx-secure/ip-secure-wire.js';
 import { BusError, wait, bind, sendTo, closeSocket } from './bus-util.js';
 import { openInterfaceMgmt } from '../../../shared/server/knxip/interface-mgmt.js';
@@ -65,7 +67,10 @@ export function createTunnelLink({ busmon, T, createSocket, openTcp = openTcpSoc
   async function openOne(tg, udpOnly = false) {
     if (busmon && tg.router) throw new BusError('busmonitorRouter');
     if (udpOnly && (tg.secured || securedKeys.has(tg.key))) throw new BusError('secureNeedsTcp');
-    const viaSecure = (access) => openVia(tg, access).catch((e) => { throw withOpen(e, tg, { state: 'secure' }); });
+    const signal = tg.signal ?? tg.uniqueSignal ?? null;
+    const stopped = () => (signal?.aborted ? new BusError('closed') : null);
+    const occupancy = busmon ? null : async () => (tg.occupancy !== undefined ? tg.occupancy : tunnelOccupancy({ ip: tg.ip, port: tg.port, protocol: tg.protocol === 'tcp' ? 'tcp' : null, createUdp: () => createSocket({ type: 'udp4' }), openTcp, timeoutMs: T.probeMs, signal }));
+    const viaSecure = (access) => tryAccesses(access, (a) => openVia(tg, a), { stopped, occupancy }).catch((e) => { throw withOpen(e, tg, { state: 'secure' }); });
     if (tg.secured) {
       const access = (await secureAccess?.(tg)) ?? null;
       if (!access) throw new BusError('secureNoAccess');
@@ -92,12 +97,12 @@ export function createTunnelLink({ busmon, T, createSocket, openTcp = openTcpSoc
     if (!access) throw new BusError('cloudAccess');
     if (tg.signal?.aborted) throw new BusError('closed');
     if (!cloudConnect) throw new BusError('none');
-    const cloud = cloudConnect(tg);
-    try { return await openVia(tg, access, cloud); } catch (e) {
-      if (tg.signal?.aborted) throw new BusError('closed');
-      const why = cloud.error();
-      throw why ?? (e?.code === 'secureLogin' ? new BusError('cloudAccess') : e);
-    }
+    const stopped = () => (tg.signal?.aborted ? new BusError('closed') : null);
+    const attempt = async (a) => {
+      const cloud = cloudConnect(tg);
+      try { return await openVia(tg, a, cloud); } catch (e) { throw stopped() ?? cloud.error() ?? e; }
+    };
+    return tryAccesses(access, attempt, { stopped }).catch((e) => { throw e?.code === 'secureLogin' ? new BusError('cloudAccess') : e; });
   }
   async function openVia(tg, access, cloud = null) {
     const connectMs = cloud ? Math.max(T.connectMs, 10000) : T.connectMs;
@@ -106,7 +111,7 @@ export function createTunnelLink({ busmon, T, createSocket, openTcp = openTcpSoc
     const tcp = !!access || tg.protocol === 'tcp';
     let socket;
     if (access) {
-      try { socket = await openSecureSocket({ ip: tg.ip, port: tg.port, user: access.user, password: access.password, authCode: access.authCode, timing: cloud ? { ...T.secure, connectMs: CLOUD_CONNECT_MS } : T.secure, ...(cloud && { createConnection: cloud.createConnection }) }); } catch (e) { if (e?.code === 'secureLogin') access.discard?.(); throw new BusError(e?.code ?? 'connect', e?.detail ?? ''); }
+      try { socket = await openSecureSocket({ ip: tg.ip, port: tg.port, user: access.user, password: access.password, authCode: access.authCode, timing: cloud ? { ...T.secure, connectMs: CLOUD_CONNECT_MS } : T.secure, ...(cloud && { createConnection: cloud.createConnection }) }); } catch (e) { throw new BusError(e?.code ?? 'connect', e?.detail ?? ''); }
     } else if (tcp) {
       try { socket = await openTcp({ ip: tg.ip, port: tg.port, timing: { connectMs: T.connectMs } }); } catch (e) { throw new BusError(e?.code ?? 'connect', e?.detail ?? ''); }
     } else socket = createSocket({ type: 'udp4' });
@@ -160,7 +165,8 @@ export function createTunnelLink({ busmon, T, createSocket, openTcp = openTcpSoc
         const rest = Math.max(0, (T.lateConnectMs ?? 10000) - (Date.now() - connectSentAt));
         const timer = setTimeout(() => closeSocket(socket), rest);
         timer.unref?.();
-      } else closeSocket(socket);
+      } else if (access) await closeSecure(socket);
+      else closeSocket(socket);
       throw e instanceof BusError ? e : new BusError('connect', String(e?.message ?? e));
     }
   }

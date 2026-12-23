@@ -92,10 +92,10 @@ body[data-tab]:not([data-tab="catalog"]) #catalog-tools { display: none; }
 .catalog-details > .props-empty.catalog-empty { flex: 1 1 auto; height: auto; }
 .catalog-nav { display: flex; flex-direction: column; overflow: hidden; }
 .catalog-table-pane { flex: 1 1 0; min-height: 0; overflow: auto; }
-.catalog-tiles .device-tile .tile-image { padding-top: 0; }
-.catalog-tiles .device-tile .tile-placeholder.has-drawing { width: 128px; height: 128px; }
-.catalog-tiles .device-tile .tile-placeholder.has-drawing svg { display: block; height: 80px; width: auto; max-width: 96px; }
-.catalog-tiles .device-tile .tile-placeholder.has-drawing svg.is-reg { height: 94px; }
+.device-tile .tile-image { padding-top: 0; }
+.device-tile .tile-placeholder.has-drawing { width: 128px; height: 128px; }
+.device-tile .tile-placeholder.has-drawing svg { display: block; height: 80px; width: auto; max-width: 96px; }
+.device-tile .tile-placeholder.has-drawing svg.is-reg { height: 94px; }
 .catalog-table-pane.catalog-tiles { padding: var(--size-home-pad-y) var(--size-home-pad-x); }
 .catalog-releases .catalog-size > .cv { text-align: right; color: var(--color-text-muted); }
 .catalog-releases th.catalog-size > .cv { color: inherit; }
@@ -189,6 +189,7 @@ dialog.dlg.files-busy-dlg { position: static; display: flex; flex-direction: col
 .devices-glyph { display: inline-flex; align-items: flex-start; gap: 2px; }
 .devices-ways { position: absolute; right: var(--size-devices-tile-inset); bottom: var(--size-devices-tile-inset); display: flex; align-items: center; gap: var(--size-devices-way-gap); }
 .devices-way { display: inline-flex; align-items: center; height: var(--size-devices-way-h); padding: 0 var(--size-devices-way-pad); border: 1px solid var(--color-accent); border-radius: 2px; background: var(--color-surface); color: var(--color-accent); font-size: var(--font-size); font-weight: var(--font-weight-semibold); line-height: 1; letter-spacing: .03em; cursor: default; }
+.devices-way.is-boot { border-color: var(--color-warning-border); color: var(--color-warning-border); }
 .devices-marks { position: absolute; left: var(--size-devices-tile-inset); bottom: var(--size-devices-tile-inset); display: flex; align-items: center; gap: 6px; }
 .devices-mark { display: inline-flex; color: var(--color-accent); }
 .devices-mark.is-update { color: var(--color-openknx-green); }

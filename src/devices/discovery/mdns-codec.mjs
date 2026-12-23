@@ -217,6 +217,7 @@ const text = (v) => (typeof v === 'string' && v !== '' ? v : null);
 export function txtToDevice(entries = {}) {
   return {
     serial: text(entries.serial), firmware: text(entries.firmware), version: text(entries.version), address: text(entries.address),
-    otaPort: toPort(entries.ota), configured: toFlag(entries.configured),
+    otaPort: toPort(entries.ota), configured: toFlag(entries.configured), product: text(entries.product),
+    loader: text(entries.loader), vendor: text(entries.vendor), hardware: text(entries.hardware) ?? text(entries.device), chip: text(entries.chip),
   };
 }

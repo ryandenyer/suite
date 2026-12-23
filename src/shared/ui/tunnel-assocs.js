@@ -2,7 +2,7 @@ import { el } from './dom.js';
 import { t, tn } from './i18n.js';
 import { linkEffect } from './drag-effect.js';
 import { N_ } from '../core/i18n.js';
-import { createColumnTable } from './column-table.js';
+import { createColumnTable, hostScope } from './column-table.js';
 import { SECURE_COLUMN } from './project-pane.js';
 import { assocSecureCell } from './secure-shield.js';
 import { singleLine } from '../core/format.js';
@@ -124,7 +124,7 @@ export function createTunnelAssocs(host, { linkDrag = null, readonly = false, lo
     const q = compileQuery(state.search ?? '', SEARCH_FIELDS, { named: false });
     const rows = q.empty ? state.rows : state.rows.filter((r) => q.match((k) => r[k]));
     const props = {
-      storeKey: 'openknx.cols.tunnelassocs', cls: 'data-table project-devices-table project-assocs-table tunnel-assocs-table', columns: tcols(TUNNEL_ASSOC_COLUMNS), items: rows, lead: true, fitCells: true,
+      scope: hostScope(host), storeKey: 'openknx.cols.tunnelassocs', cls: 'data-table project-devices-table project-assocs-table tunnel-assocs-table', columns: tcols(TUNNEL_ASSOC_COLUMNS), items: rows, lead: true, fitCells: true,
       search: q.empty ? null : { query: q, fields: { ga: { field: ['address', 'name'], sep: null }, description: 'description', dpt: 'dpt', central: 'central' } },
       emptyKeys: state.rows.some((r) => r.secure) ? null : new Set(['secure']),
       value: (r, k) => (k === 'ga' ? gaKey(r.address) : k === 'secure' ? (r.secure ? 1 : 0) : String(r[k] ?? '').toLocaleLowerCase('de')),

@@ -5,6 +5,7 @@ import { createUpdateCheck, channelOf } from '../../shared/server/suite/update-c
 import { parseAllowedHosts } from '../../shared/server/access/host-guard.js';
 import { dataLayout } from '../../shared/repo/data-layout.mjs';
 import { ensureDataFormat } from '../../shared/server/data-version.js';
+import { raiseConnectAttemptTimeout } from '../../shared/server/connect-timeout.js';
 import { createEditorHandler } from '../../editor/server/handler.js';
 import { createDevicesHandler } from '../../devices/bin/handler.mjs';
 import { createVirtualHandler } from '../../virtual/bin/handler.mjs';
@@ -21,6 +22,7 @@ export async function startSuite({
 } = {}) {
   if (!data) throw new Error('startSuite: data fehlt');
   if (!sources && !dir) throw new Error('startSuite: dir fehlt (Ordner des Bündels)');
+  raiseConnectAttemptTimeout();
   const given = typeof passwordOpt === 'string' && passwordOpt !== '' ? { OPENKNX_PASSWORD: passwordOpt } : {};
   const cfg = suiteConfig({ ...env, ...given }, { data, local });
   if (portOpt !== undefined) cfg.port = portOpt;

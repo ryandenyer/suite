@@ -266,10 +266,12 @@ export function createBus({ monitor, createSocket, timing = {}, mode = 'group', 
         try { await H.settled?.(); } catch { }
         if (stale()) return;
       }
+      let fresh;
       if (!last && tg.kind === 'tunnel' && typeof probe === 'function' && !H.holds?.(tg.key)) {
         let v = null;
         try { v = await probe(tg); } catch { v = null; }
         if (stale()) return;
+        if (v?.slots !== undefined || v?.source === 'description') fresh = v.slots ?? null;
         logAuto('auto-probe', key, { state: v?.state ?? 'unknown', ...(v?.source && { source: v.source }) });
         if (v?.state === 'busy' || v?.state === 'unreachable') {
           tried.push({ key, name: tg.name ?? key, code: v.state === 'busy' ? 'probeBusy' : 'probeSilent', detail: '' });
@@ -277,7 +279,7 @@ export function createBus({ monitor, createSocket, timing = {}, mode = 'group', 
           continue;
         }
       }
-      const h = H.attach(tg, sub);
+      const h = H.attach(fresh === undefined ? tg : { ...tg, occupancy: fresh }, sub);
       lease = h;
       track(h);
       try { await h.ready; } catch (e) {
@@ -285,12 +287,12 @@ export function createBus({ monitor, createSocket, timing = {}, mode = 'group', 
         if (seq !== runSeq) { if (lease === h) leave('stop'); return; }
         if (!last && nextable(e)) {
           if (lease === h) lease = null;
-          tried.push({ key, name: tg.name ?? key, code: e?.code ?? 'connect', detail: e?.detail ?? '', ...(e?.params?.tunnels && { tunnels: e.params.tunnels }) });
+          tried.push({ key, name: tg.name ?? key, code: e?.code ?? 'connect', detail: e?.detail ?? '', ...(e?.params?.tunnels && { tunnels: e.params.tunnels }), ...(e?.params?.users && { users: e.params.users }) });
           logAuto('auto-next', key, { reason: e?.code ?? 'connect', ...(e?.detail && { detail: e.detail }) });
           continue;
         }
         const f = failureOf(e, tg);
-        if (nextable(e) && tried.length) { tried.push({ key, name: tg.name ?? key, code: f.code, detail: f.detail, ...(e?.params?.tunnels && { tunnels: e.params.tunnels }) }); failed(h, { code: 'autoNone', detail: '', params: { tried } }); return; }
+        if (nextable(e) && tried.length) { tried.push({ key, name: tg.name ?? key, code: f.code, detail: f.detail, ...(e?.params?.tunnels && { tunnels: e.params.tunnels }), ...(e?.params?.users && { users: e.params.users }) }); failed(h, { code: 'autoNone', detail: '', params: { tried } }); return; }
         if (job.count > 0 && job.pinKey === null) job.pinKey = tg.key;
         failed(h, f);
         return;

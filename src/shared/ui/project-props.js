@@ -19,9 +19,11 @@ export const LINE_LABELS = {
   line: { name: N_('Name'), medium: N_('Medium') },
 };
 
-export function createSettingsForms({ frozen = () => false } = {}) {
+export function createSettingsForms({ frozen = () => false, track = (r) => r } = {}) {
   const focus = { next: null };
-  return (fields, onCommit, opts = {}) => renderSettings(fields, onCommit, { ...opts, frozen: !!opts.frozen || !!frozen(), focus });
+  const counted = (fn) => fn && ((...args) => track(fn(...args)));
+  const tracked = (f) => (f.onClear || f.onAuto ? { ...f, onClear: counted(f.onClear), onAuto: counted(f.onAuto) } : f);
+  return (fields, onCommit, opts = {}) => renderSettings(fields.map(tracked), counted(onCommit), { ...opts, frozen: !!opts.frozen || !!frozen(), focus });
 }
 export function renderSettings(fields, onCommit, { frozen = false, focus: radioFocus = { next: null } } = {}) {
   if (frozen) {
@@ -40,13 +42,15 @@ export function renderSettings(fields, onCommit, { frozen = false, focus: radioF
     }
     if (f.kind === 'radios') {
       const group = el('div', 'ui-radio-group project-radios', { role: 'radiogroup', 'aria-label': f.label, 'data-key': f.key });
+      let sent = null;
       for (const it of f.items ?? []) {
         const rid = `${id}-${it.value}`;
         const r = el('input', '', { id: rid, type: 'radio', name: id, value: it.value, ...NO_AUTOFILL });
         r.checked = it.value === f.value;
         r.disabled = !!f.readonly;
         r.addEventListener('change', () => {
-          if (!r.checked || it.value === f.value) return;
+          if (!r.checked || it.value === (sent ?? f.value)) return;
+          sent = it.value;
           radioFocus.next = { id, value: it.value, at: Date.now() };
           onCommit(f.key, it.value);
         });
@@ -170,7 +174,8 @@ export function renderSettings(fields, onCommit, { frozen = false, focus: radioF
       sel.value = f.mixed ? '\u0000mixed' : f.value ?? '';
       sel.disabled = !!f.readonly || !!f.disabled;
       if (f.title) sel.title = f.title;
-      sel.addEventListener('change', () => { if (f.mixed ? sel.value !== '\u0000mixed' : sel.value !== (f.value ?? '')) onCommit(f.key, sel.value); });
+      let sent = null;
+      sel.addEventListener('change', () => { if (f.mixed ? sel.value !== '\u0000mixed' : sel.value !== (f.value ?? '') || (sent !== null && sel.value !== sent)) onCommit(f.key, (sent = sel.value)); });
       const clear = clearButton(f);
       if (clear) sel.classList.add('has-clear');
       const icon = f.icon ? el('span', `project-select-icon${f.iconCls ? ` ${f.iconCls}` : ''} mdi mdi-${f.icon}`, { 'aria-hidden': 'true' }) : null;
@@ -304,7 +309,8 @@ export function renderSettings(fields, onCommit, { frozen = false, focus: radioF
       if (f.validate) inp.addEventListener('input', mark);
       const keep = f.editDefault && f.kind !== 'textarea' && f.placeholder && !f.readonly && !f.disabled;
       if (keep) keepDefaultEditable(inp, f.placeholder);
-      inp.addEventListener('change', () => { mark(); if (!bad() && inp.value !== (f.value ?? '') && !(keep && !f.value && inp.value === f.placeholder && document.activeElement === inp)) onCommit(f.key, inp.value); });
+      let sent = null;
+      inp.addEventListener('change', () => { mark(); if (!bad() && (inp.value !== (f.value ?? '') || (sent !== null && inp.value !== sent)) && !(keep && !(sent ?? f.value) && inp.value === f.placeholder && document.activeElement === inp)) onCommit(f.key, (sent = inp.value)); });
       if (f.kind !== 'textarea') inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
       const clear = clearButton(f);
       if (clear) {

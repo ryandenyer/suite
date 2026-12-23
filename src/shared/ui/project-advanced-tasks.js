@@ -11,7 +11,7 @@ import { createToolbarFit } from './toolbar-fit.js';
 const DONE = 'Accomplished';
 const NEW = '\u0000neu';
 
-export function createTasksPage(info) {
+export function createTasksPage(info, { scope = '' } = {}) {
   let cur = info;
   let editing = null;
   let commitEdit = null;
@@ -85,7 +85,7 @@ export function createTasksPage(info) {
     return el('span', 'pick-box', {}, cb);
   }
   const config = () => ({
-    storeKey: 'openknx.cols.advtasks', cls: 'data-table project-devices-table project-adv-tasks-table is-pick', lead: true, fitCells: true,
+    scope, storeKey: 'openknx.cols.advtasks', cls: 'data-table project-devices-table project-adv-tasks-table is-pick', lead: true, fitCells: true,
     columns: [{ key: 'description', title: t('Beschreibung'), grow: 3, sample: t('Text hier eingeben.') }, { key: 'object', title: t('Objekt'), grow: 1, sample: 'Wohnzimmer' }],
     items: rowsOf(), onChange: redraw,
     row: (todo) => {

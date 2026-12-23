@@ -33,7 +33,7 @@ export function secureLoadedOf(attrs) {
 }
 
 export const channelInstancesOf = (di) => kids(child(di, 'ChannelInstances') ?? { children: [] }, 'ChannelInstance')
-  .map((c) => ({ id: c.attrs.Id ?? '', refId: c.attrs.RefId ?? '' }));
+  .map((c) => ({ id: c.attrs.Id ?? '', refId: c.attrs.RefId ?? '', ...(c.attrs.Name && { name: c.attrs.Name }), ...(c.attrs.Description && { description: c.attrs.Description }) }));
 
 export const busInterfaceGasOf = (bi, prefix) => kids(child(bi, 'Connectors'), 'Connector').map((c) => c.attrs.GroupAddressRefId).filter(Boolean).map((g) => fullGaId(g, prefix));
 

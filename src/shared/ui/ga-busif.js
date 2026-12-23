@@ -26,7 +26,7 @@ const SEARCH_COLUMNS = Object.fromEntries(SEARCH_FIELDS.map((f) => [f.key, f.key
 const tcols = (cols) => cols.map((c) => ({ ...c, title: c.fixed ? c.title : t(c.title) }));
 const addrKey = (a) => String(a ?? '').split('.').map((x) => (/^\d+$/.test(x) ? x.padStart(5, '0') : '99999')).join('.');
 
-export function createGaBusif(host, { linkDrag = null, readonly = false, lock = null, onDropTunnels = null, onUnlink = null, onOpen = null } = {}) {
+export function createGaBusif(host, { linkDrag = null, readonly = false, lock = null, onDropTunnels = null, onUnlink = null, onOpen = null, scope = '' } = {}) {
   const box = el('div', 'ga-busif', {});
   const list = el('div', 'ga-busif-list');
   const empty = el('p', 'project-devices-empty');
@@ -73,7 +73,7 @@ export function createGaBusif(host, { linkDrag = null, readonly = false, lock = 
     const q = compileQuery(state.search ?? '', SEARCH_FIELDS, { named: false });
     const rows = q.empty ? state.rows : state.rows.filter((r) => q.match((k) => (k === 'iface' ? ifaceText(r) : r[k])));
     const props = {
-      storeKey: 'openknx.cols.gabusif', cls: 'data-table project-devices-table project-assocs-table ga-busif-table', columns: tcols(gaBusifColumns()), items: rows, lead: true, fitCells: true,
+      scope, storeKey: 'openknx.cols.gabusif', cls: 'data-table project-devices-table project-assocs-table ga-busif-table', columns: tcols(gaBusifColumns()), items: rows, lead: true, fitCells: true,
       search: q.empty ? null : { query: q, fields: SEARCH_COLUMNS },
       emptyKeys: state.rows.some((r) => r.secure) ? null : new Set(['secure']),
       value: (r, k) => (k === 'iface' ? `${addrKey(r.address)} ${String(r.name ?? '').toLocaleLowerCase('de')}` : k === 'count' ? Number(r.count ?? 0) : k === 'secure' ? (r.secure ? 1 : 0) : String(r[k] ?? '').toLocaleLowerCase('de')),

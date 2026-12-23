@@ -1,4 +1,6 @@
 import { N_ } from '../../shared/core/i18n.js';
+import { asksForTunnelAccess, busyMessage } from '../../shared/core/bus-status-text.js';
+import { OCCUPANCY_MAX_MS } from '../../shared/server/knxip/tunnel-occupancy.js';
 import { ManagedError } from '../store/managed-store.mjs';
 import { crossSite } from './flash.mjs';
 import { parseAddress } from '../../shared/core/line-scan.js';
@@ -52,6 +54,9 @@ export function asManaged(e) {
     if (e.code === 'secureLogin') return new ManagedError(409, 'secureLogin', N_('Anmeldung an der gesicherten Schnittstelle fehlgeschlagen – Benutzer oder Passwort stimmen nicht.'));
     if (e.code === 'secureServer') return new ManagedError(409, 'secureServer', N_('Die Schnittstelle weist sich nicht mit dem hinterlegten Authentifizierungscode aus – der Code oder das Gerät stimmt nicht.'));
     if (e.code === 'secureSession') return new ManagedError(502, 'secureSession', N_('Die gesicherte Sitzung mit der Schnittstelle konnte nicht aufgebaut werden ({detail}).'), { detail: e.detail || '?' });
+    const busy = e.params?.users ? busyMessage(e) : null;
+    if (busy && asksForTunnelAccess(e)) return new ManagedError(409, 'secureBusy', busy.text, { ...busy.params, reason: e.detail });
+    if (busy) return new ManagedError(502, 'tunnel', busy.text, { ...busy.params, reason: e.detail });
     return new ManagedError(502, 'tunnel', N_('Die Tunnelverbindung zur KNX-Schnittstelle ist fehlgeschlagen ({reason})'), { reason: e.detail || e.code });
   }
   if (e instanceof FileTransferError) return new ManagedError(STATUS[e.code] ?? (e.device !== null ? 422 : 502), e.code, e.text, e.params);
@@ -204,7 +209,7 @@ export function createFiles({ knx = null, maxApdu = null, send = () => {}, helpe
       })();
       opening.catch(() => {});
       const guarded = new Promise((resolve, reject) => {
-        const timer = timers.setTimeout(() => { abandoned = true; ac.abort(); reject(new TunnelError('timeout')); }, hubOpenMs);
+        const timer = timers.setTimeout(() => { abandoned = true; ac.abort(); reject(new TunnelError('timeout')); }, hubOpenMs + (target.secured ? OCCUPANCY_MAX_MS : 0));
         timer.unref?.();
         opening.then((h) => { timers.clearTimeout(timer); resolve(h); }, (e) => { timers.clearTimeout(timer); reject(e); });
       });
@@ -291,7 +296,7 @@ export function createFiles({ knx = null, maxApdu = null, send = () => {}, helpe
         const idle = h.sessions.get(ia);
         if (idle) await closeSession(idle);
         h.pingQueue ??= createPingQueue({ link: h.link, timing: pingTiming });
-        const r = await pingDep({ link: h.link, ia, timing: pingTiming, signal: job.ac.signal, queue: h.pingQueue });
+        const r = ia === DEFAULT_IA ? await pingDefaultOn(h, job.ac.signal) : await pingDep({ link: h.link, ia, timing: pingTiming, signal: job.ac.signal, queue: h.pingQueue });
         return typeof r === 'boolean' ? { reachable: r, firmware: null } : { reachable: Boolean(r?.reachable), firmware: r?.firmware ?? null };
       } catch (e) {
         throw asManaged(e);

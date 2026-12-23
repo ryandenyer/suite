@@ -5,6 +5,7 @@ import { renameSync } from '../fs-retry.js';
 import { dataLayout } from '../../../shared/repo/data-layout.mjs';
 import { N_ } from '../../../shared/core/i18n.js';
 import { StoreError } from './projects/base.js';
+import { KNX_USER_AGENT } from '../../../shared/server/user-agent.mjs';
 
 export const MAKER_ICONS_URL = 'https://update.knx.org/data/media/favicon/32x32/manufacturers.zip';
 export const MAKER_ZIP_MAX = 4 * 1024 * 1024;
@@ -66,14 +67,14 @@ function iconsFromZip(bytes) {
   return out;
 }
 
-export function createMakerIconStore({ dataDir, fetch = globalThis.fetch, url = MAKER_ICONS_URL, timeoutMs = MAKER_FETCH_TIMEOUT_MS, userAgent = 'OpenKNX-Editor' }) {
+export function createMakerIconStore({ dataDir, fetch = globalThis.fetch, url = MAKER_ICONS_URL, timeoutMs = MAKER_FETCH_TIMEOUT_MS }) {
   if (!dataDir) throw new Error('createMakerIconStore: dataDir fehlt');
   const DIR = dataLayout(dataDir).shared.vendorIcons;
 
   async function sync() {
     let bytes;
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': userAgent }, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetch(url, { headers: { 'User-Agent': KNX_USER_AGENT }, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
       if (res.url && !/^https:/i.test(res.url)) throw bad(E_NET);
       if (!res.ok) throw bad(E_ANSWER, { status: res.status });
       bytes = await readLimited(res);

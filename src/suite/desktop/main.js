@@ -163,7 +163,7 @@ function run() {
     } else Menu.setApplicationMenu(null);
     const distribution = desktopDistribution({ platform: process.platform, env: process.env, isPackaged: app.isPackaged });
     const updater = createDesktopUpdater({
-      distribution, log,
+      distribution, version, log,
       loadLib: async () => { const m = await import('electron-updater'); return { autoUpdater: m.autoUpdater, CancellationToken: m.CancellationToken }; },
       getTarget: () => suite?.updateCheck?.state()?.latest?.tag ?? null,
       beforeInstall: () => prepareInstall({ confirmQuit: () => confirmQuit(BrowserWindow.getFocusedWindow()), closeWindows: closeWindowsForInstall, shutdown, setPhase: (p) => { installPhase = p; }, log }),

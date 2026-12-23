@@ -1,8 +1,9 @@
 import { t, locale } from '../../shared/ui/i18n.js';
 import { parseAddress } from '../../shared/core/line-scan.js';
 import { iaText } from '../../shared/core/knxip.js';
-import { addressChoice, addressProblem, filesChoice } from './files/files-model.js';
-import { foundFields } from './devices-found.js';
+import { addressChoice, addressProblem, connectionReason, filesChoice, UNPROGRAMMED } from './files/files-model.js';
+import { foundFields, mergeFound, enrichPorts } from './devices-found.js';
+import { normalizeKnxSerial } from '../core/identity.mjs';
 
 const OCTET = '(?:0|[1-9]\\d{0,2})';
 const IPV4 = new RegExp(`^${OCTET}(?:\\.${OCTET}){3}$`);
@@ -19,6 +20,26 @@ export function ipOf(node) {
   return list.find(isIp) ?? null;
 }
 
+function sharedUnprogrammed(state) {
+  const isDefault = (a) => Boolean(a) && parseAddress(a) === UNPROGRAMMED;
+  const found = mergeFound({ discovered: state?.discovered, drives: state?.drives, ports: enrichPorts(state?.serialPorts, state?.serialInfo), usb: state?.usb });
+  const serials = new Set(found.map((f) => normalizeKnxSerial(f.serial)).filter(Boolean));
+  const ips = new Set(found.flatMap((f) => foundFields(f).addresses));
+  const keys = new Set();
+  for (const f of found) if (isDefault(foundFields(f).address)) keys.add(normalizeKnxSerial(f.serial) ?? f);
+  for (const m of state?.managed?.values?.() ?? []) {
+    const sn = normalizeKnxSerial(m.serial);
+    if (isDefault(m.pa ?? m.address) && !(sn ? serials.has(sn) : [m.ip, ...(m.addresses ?? [])].some((ip) => ip && ips.has(ip)))) keys.add(sn ?? m);
+  }
+  return keys.size > 1;
+}
+
+function pingIa(node, state) {
+  const address = addressChoice(node).address;
+  const problem = addressProblem(address);
+  return problem === null || (problem === 'unprogrammed' && !sharedUnprogrammed(state)) ? parseAddress(address) : null;
+}
+
 const timeText = (at) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 const entry = (state, kind, target) => (target ? state?.reachability?.get?.(`${kind}:${target}`) ?? null : null);
 
@@ -28,8 +49,7 @@ export function fwOf(node, state = null) {
   const m = node?.managed ?? null;
   let ping = null;
   if (state?.reachability?.size) {
-    const address = addressChoice(node).address;
-    const ia = addressProblem(address) === null ? parseAddress(address) : null;
+    const ia = pingIa(node, state);
     const e = ia !== null ? entry(state, 'knx', iaText(ia)) : null;
     if (e?.firmware) ping = e;
   }
@@ -41,8 +61,7 @@ export function fwOf(node, state = null) {
 export function reachState(node, state = {}, found = false) {
   const live = node?.found ?? node?.live ?? null;
   const mdns = Boolean(live?.sources?.includes('mdns'));
-  const address = addressChoice(node).address;
-  const ia = addressProblem(address) === null ? parseAddress(address) : null;
+  const ia = pingIa(node, state);
   const knx = ia !== null ? entry(state, 'knx', iaText(ia)) : null;
   const ip = entry(state, 'ip', ipOf(node));
   const parts = [];
@@ -67,9 +86,9 @@ export function wayStates(node, state = {}) {
   const live = node?.found ?? node?.live ?? null;
   const mdns = Boolean(live?.sources?.includes('mdns'));
   const address = addressChoice(node).address;
-  const ia = addressProblem(address) === null ? parseAddress(address) : null;
+  const ia = pingIa(node, state);
   const way = (e, yes, no, unknown) => (e?.reachable === true ? { id: 'reachable', text: yes } : e?.reachable === false ? { id: 'unreachable', text: no(e.at) } : { id: 'unknown', text: unknown });
-  const knx = ia === null ? null : way(entry(state, 'knx', iaText(ia)), t('KNX: erreichbar'), (at) => t('KNX: keine Antwort ({time})', { time: timeText(at) }), t('KNX: ungeprüft'));
+  const knx = ia === null && addressProblem(address) === 'unprogrammed' ? { id: 'unknown', text: t('KNX: nicht programmiert') } : ia === null ? null : way(entry(state, 'knx', iaText(ia)), t('KNX: erreichbar'), (at) => t('KNX: keine Antwort ({time})', { time: timeText(at) }), t('KNX: ungeprüft'));
   const target = ipOf(node);
   const ip = !target ? null : mdns ? { id: 'reachable', text: t('IP: über mDNS gefunden') }
     : way(entry(state, 'ip', target), t('IP: erreichbar'), (at) => t('IP: keine Antwort ({time})', { time: timeText(at) }), entry(state, 'ip', target) ? t('IP: nicht prüfbar') : t('IP: ungeprüft'));
@@ -79,11 +98,17 @@ export function wayStates(node, state = {}) {
 export function pingChoice(node, state = {}, way = null) {
   const c = filesChoice(node, state);
   const ip = node?.kind === 'device' ? ipOf(node) : null;
-  const address = c.target?.address ?? null;
+  let address = c.target?.address ?? null;
+  let hint = c.hint;
+  if (node?.kind === 'device' && addressProblem(addressChoice(node).address) === 'unprogrammed') {
+    const ia = pingIa(node, state);
+    hint = ia === null ? t('Mehrere Geräte haben die Adresse 15.15.255 – ein Ping wäre nicht eindeutig') : connectionReason(state);
+    address = hint ? null : iaText(ia);
+  }
   const a = way === 'ip' ? null : address;
   const i = way === 'knx' ? null : ip;
   if (way === 'ip') return { enabled: Boolean(ip), hint: ip ? null : t('Keine IP-Adresse bekannt'), address: null, ip };
-  return { enabled: Boolean(a || i), hint: a || i ? null : c.hint, address: a, ip: i };
+  return { enabled: Boolean(a || i), hint: a || i ? null : hint, address: a, ip: i };
 }
 
 export function pingKeys(c) {
@@ -96,7 +121,7 @@ export function pingTargets(nodes, state = {}, way = null) {
   let hint = null;
   for (const n of nodes) {
     const c = pingChoice(n, state, way);
-    if (!c.enabled) { if (!hint && way !== 'ip' && addressProblem(addressChoice(n).address) === null) hint = c.hint; continue; }
+    if (!c.enabled) { if (!hint && way !== 'ip' && pingIa(n, state) !== null) hint = c.hint; continue; }
     const key = c.address ? iaText(parseAddress(c.address)) : c.ip;
     if (seen.has(key)) continue;
     seen.add(key);

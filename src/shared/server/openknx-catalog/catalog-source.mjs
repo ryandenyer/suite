@@ -3,8 +3,8 @@ import path from 'node:path';
 import { N_ } from '../../core/i18n.js';
 import { randomUUID } from 'node:crypto';
 import { renameRetrySync, sleepSync } from '../rename-retry.mjs';
+import { SUITE_USER_AGENT } from '../user-agent.mjs';
 
-export const USER_AGENT = 'OpenKNX Devicemanager';
 export const SOURCES = Object.freeze({
   applications: { url: 'https://catalog.openknx.de/applications.json', file: 'catalog-applications.json', type: 'OpenKNX/Applications' },
   devices: { url: 'https://catalog.openknx.de/devices.json', file: 'catalog-devices.json', type: 'OpenKNX/Devices' },
@@ -61,7 +61,7 @@ const CHECKS = { applications: checkApplications, devices: checkDevices, release
 
 export function createCatalogSource({
   dir, fetchImpl = (...a) => globalThis.fetch(...a), now = Date.now, fsImpl = fs, rename = null, sleep = sleepSync,
-  timeoutMs = TIMEOUT_MS, minIntervalMs = MIN_INTERVAL_MS, forceFloorMs = FORCE_FLOOR_MS, retryMs = RETRY_MS, urls = {}, log = () => {}, userAgent = USER_AGENT,
+  timeoutMs = TIMEOUT_MS, minIntervalMs = MIN_INTERVAL_MS, forceFloorMs = FORCE_FLOOR_MS, retryMs = RETRY_MS, urls = {}, log = () => {}, userAgent = SUITE_USER_AGENT,
 } = {}) {
   if (!dir) throw new TypeError('createCatalogSource: dir fehlt');
   const move = rename ?? renameRetrySync((from, to) => fsImpl.renameSync(from, to), sleep);

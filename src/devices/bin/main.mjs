@@ -17,6 +17,8 @@ import { createKnxprodSigner } from '../../shared/server/openknx-catalog/knxprod
 import { createEditorProjects } from '../projects/editor-projects.mjs';
 import { suiteRoot, dataLayout, parseDataArg } from '../../shared/repo/data-layout.mjs';
 import { ensureDataFormat } from '../../shared/server/data-version.js';
+import { raiseConnectAttemptTimeout } from '../../shared/server/connect-timeout.js';
+import { suiteUserAgent } from '../../shared/server/user-agent.mjs';
 import { createDiscovery } from '../../shared/server/knxip/discovery.js';
 import { createConnectionStore } from '../../shared/server/knxip/connections.js';
 import { createMonitor } from '../../shared/server/knxip/monitor.js';
@@ -72,12 +74,13 @@ const keyringNote = (info) => { const n = KEYRING_NOTES[info?.code]; return type
 const refuse = (e, port) => (e?.code === 'EADDRINUSE' ? new Error(`Port ${port} of the user interface is in use (is OpenKNX Devices already running?)`) : e);
 
 const DEV_STOP_MESSAGE = 'dev-watch:stop';
-export async function main(argv, { out = (t) => console.log(t), err = (t) => console.error(t), signals = true, defaultPort = UI_PORT, env = {}, staticRoot, about = null, dataRoot = null, managed = null, knx, keyring, language, view, catalog, projects, drives, serialList, serialSpawn = null, kpsPath = null, password: passwordOpt = '', standalone = false, remote: remoteOpt = false, uiDir = null, discovery = null, discoveryOptions = {}, gateway = null } = {}) {
+export async function main(argv, { out = (t) => console.log(t), err = (t) => console.error(t), signals = true, defaultPort = UI_PORT, env = {}, staticRoot, about = null, dataRoot = null, managed = null, knx, keyring, language, view, catalog, catalogDeps = null, projects, drives, serialList, serialSpawn = null, kpsPath = null, password: passwordOpt = '', standalone = false, remote: remoteOpt = false, uiDir = null, discovery = null, discoveryOptions = {}, gateway = null } = {}) {
   if (argv.includes('--help') || argv.includes('-h')) { out(HILFE); return { code: 0 }; }
   if (argv.includes('--version') || argv.includes('-v')) {
     out(typeof OPENKNX_VERSION === 'string' && OPENKNX_VERSION ? OPENKNX_VERSION : JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
     return { code: 0 };
   }
+  raiseConnectAttemptTimeout();
   const inSuite = Boolean(gateway);
   if (inSuite) { env = {}; signals = false; }
   const mode = serverModeFromEnv(env);
@@ -128,7 +131,7 @@ export async function main(argv, { out = (t) => console.log(t), err = (t) => con
   const secureAccess = knxip || keyringStore ? createSecureAccess({ keyring: keyringStore, projectSource: (tg) => (tg?.serial ? editorProjects?.interfaceAccess?.(tg.serial, { purpose: tg.purpose ?? null }) ?? null : null), log: (_text, info) => out(`Note: ${keyringNote(info)}`) }) : null;
   const backbone = createBackbone({ projects: editorProjects, keyring: keyringStore });
   knxip?.monitor?.setAvoid?.((result) => routingKeysWithoutKey(result, backbone.key, backbone.open));
-  const catalogSource = catalog === undefined ? (discovery ? null : createCatalogSource({ dir: layout.devices.catalog, log: (line) => out(`Note: ${line}`) })) : catalog;
+  const catalogSource = catalog === undefined ? (discovery && !catalogDeps ? null : createCatalogSource({ dir: layout.devices.catalog, userAgent: suiteUserAgent(about?.version), log: (line) => out(`Note: ${line}`), ...catalogDeps })) : catalog;
   const masterSource = discovery ? null : createMasterSource({ dir: layout.shared.master, fetch: globalThis.fetch });
   const masterOf = masterSource ? async (schema) => (await masterSource.official(schema)).master : null;
   let password = mode.password;

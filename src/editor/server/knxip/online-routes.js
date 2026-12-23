@@ -55,7 +55,7 @@ export function onlineRoutes(app, { online, onlineTarget, busFailure, editGuard 
     if (typeof e?.translate === 'function' && Number.isInteger(e.status)) return res.status(e.status).json({ error: e.translate(req.t), ...e.extra });
     if (e instanceof BusError) {
       const known = busFailure?.(req, e);
-      if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }) });
+      if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }), ...(known.params && { params: known.params }) });
       return res.status(e.code === 'timeout' ? 504 : 502).json({ error: req.t(TEXT.busError, { detail: e.detail || e.code }), code: e.code });
     }
     console.error(e);

@@ -6,7 +6,9 @@ import {
 import { createTunnelEngine, TUNNEL_TIMING } from '../../shared/server/knxip/tunnel-engine.js';
 import { parseAddress, parseLData } from '../../shared/core/line-scan.js';
 import { openSecureSocket } from '../../shared/server/knx-secure/ip-secure-tunnel.js';
+import { tryAccesses, closeSecure } from '../../shared/server/knx-secure/secure-attempts.js';
 import { openTcpSocket } from '../../shared/server/knxip/tcp-socket.js';
+import { tunnelOccupancy } from '../../shared/server/knxip/tunnel-occupancy.js';
 import { TCP_ROUTE_BACK_HPAI } from '../../shared/server/knx-secure/ip-secure-wire.js';
 
 export const TUNNEL_LINK_TIMING = { connectMs: 3000, lateConnectMs: 10000, disconnectMs: 1000, ...TUNNEL_TIMING };
@@ -67,27 +69,31 @@ export async function openTunnelLink(o = {}) {
   return openTunnelLinkOne(o, target?.kind === 'tunnel' && target.protocol === 'udp');
 }
 
-async function openTunnelLinkOne({ target, createSocket = (o) => dgram.createSocket(o), timing = {}, secureAccess = null, openSecure = openSecureSocket, openTcp = openTcpSocket, securedKeys = knownSecured } = {}, udpOnly = false) {
+async function openTunnelLinkOne({ target, createSocket = (o) => dgram.createSocket(o), timing = {}, secureAccess = null, openSecure = openSecureSocket, openTcp = openTcpSocket, securedKeys = knownSecured, signal = null } = {}, udpOnly = false) {
   if (!target) throw new TunnelError('none');
   if (target.kind !== 'tunnel') throw new TunnelError('none');
   const opts = { target, createSocket, timing, openSecure, openTcp };
+  const viaSecure = (access) => tryAccesses(access, (a) => openVia(opts, a), {
+    stopped: () => (signal?.aborted ? new TunnelError('closed') : null),
+    occupancy: () => tunnelOccupancy({ ip: target.ip, port: target.port, protocol: target.protocol === 'tcp' ? 'tcp' : null, createUdp: () => createSocket({ type: 'udp4' }), openTcp, timeoutMs: timing.occupancyMs, signal }),
+  });
   const needAccess = async () => {
     const access = (await secureAccess?.resolve(target)) ?? null;
     if (!access) throw new TunnelError('secureNoAccess');
     return access;
   };
   if (udpOnly && (target.secured || securedKeys.has(target.key))) throw new TunnelError('secureNeedsTcp');
-  if (target.secured) return openVia(opts, await needAccess());
+  if (target.secured) return viaSecure(await needAccess());
   if (securedKeys.has(target.key)) {
     const access = (await secureAccess?.resolve(target)) ?? null;
-    if (access) return openVia(opts, access);
+    if (access) return viaSecure(access);
     securedKeys.delete(target.key);
   }
   try { return await openVia(opts, null); } catch (e) {
     if (!(e instanceof TunnelError) || e.code !== 'status' || e.detail !== 'E_CONNECTION_TYPE') throw e;
     securedKeys.add(target.key);
     if (udpOnly) throw new TunnelError('secureNeedsTcp');
-    return openVia(opts, await needAccess());
+    return viaSecure(await needAccess());
   }
 }
 
@@ -97,7 +103,6 @@ async function openVia({ target, createSocket, timing, openSecure, openTcp = ope
   let socket;
   if (access) {
     try { socket = await openSecure({ ip: target.ip, port: target.port, user: access.user, password: access.password, authCode: access.authCode, timing: T.secure }); } catch (e) {
-      if (e?.code === 'secureLogin') access.discard?.();
       throw new TunnelError(e?.code ?? 'connect', e?.detail ?? '');
     }
   } else if (tcp) {
@@ -187,7 +192,8 @@ async function openVia({ target, createSocket, timing, openSecure, openTcp = ope
       };
       const rest = Math.max(0, (T.lateConnectMs ?? 10000) - (Date.now() - connectSentAt));
       setTimeout(closeSocket, rest).unref?.();
-    } else closeSocket();
+    } else if (access) await closeSecure(socket);
+    else closeSocket();
     throw e instanceof TunnelError ? e : new TunnelError('connect', String(e?.message ?? e));
   }
 

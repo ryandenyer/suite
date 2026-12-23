@@ -1,34 +1,26 @@
-import { el, onDoubleClick } from './dom.js';
+import { onDoubleClick } from './dom.js';
 import { t } from './i18n.js';
-import { isOpenKey, isDeleteKey, isRenameKey, formatShortcut, ariaShortcut } from './keys.js';
-import { fromTouchMenu } from './context-menu.js';
+import { isOpenKey, isDeleteKey, isRenameKey } from './keys.js';
+import { createContextMenu } from './context-menu.js';
+
+const TILE_CLASSES = { menu: 'home-menu tool-menu', item: 'home-menu-item tool-menu-item', icon: 'home-menu-icon tool-menu-icon', label: 'home-menu-label', key: 'home-menu-key', arrow: 'home-menu-arrow' };
 
 export function openTileMenu({ x, y, fill, signal }) {
-  const mac = new AbortController();
-  const m = el('div', 'home-menu tool-menu', { role: 'menu' });
-  const close = () => { mac.abort(); m.remove(); };
-  const item = (icon, label, fn, tone = '', shortcut = '', opts = {}) => {
-    if (fromTouchMenu()) shortcut = '';
-    const it = el('div', 'home-menu-item tool-menu-item', { role: 'menuitem', 'data-action': opts.action ?? label },
-      el('span', `home-menu-icon tool-menu-icon mdi mdi-${icon}${tone && ` is-${tone}`}`), el('span', 'home-menu-label', { text: opts.raw ? label : t(label) }),
-      ...(shortcut ? [el('span', 'home-menu-key', { text: formatShortcut(shortcut) })] : []));
-    if (shortcut) it.setAttribute('aria-keyshortcuts', ariaShortcut(shortcut));
-    if (opts.title) it.title = opts.title;
-    if (opts.disabled) it.setAttribute('aria-disabled', 'true');
-    it.addEventListener('click', () => { if (opts.disabled) return; close(); fn(); });
-    m.append(it);
+  const runs = new Map();
+  const collect = (list) => (icon, label, fn, tone = '', shortcut = '', opts = {}) => {
+    const action = opts.action ?? label;
+    let items = null;
+    if (opts.sub) { items = []; opts.sub(collect(items)); }
+    else runs.set(action, fn);
+    list.push({ action, icon, iconCls: tone && `is-${tone}`, label: opts.raw ? label : t(label), ...(shortcut && { shortcut }), ...(opts.title && { title: opts.title }), ...(opts.disabled && { disabled: true }), ...(items && { items }) });
   };
-  fill(item);
-  document.body.append(m);
-  const r = m.getBoundingClientRect();
-  m.style.left = `${Math.round(Math.max(0, Math.min(x, innerWidth - r.width - 2)))}px`;
-  m.style.top = `${Math.round(Math.max(0, Math.min(y, innerHeight - r.height - 2)))}px`;
-  const o = { signal: mac.signal, capture: true };
-  document.addEventListener('pointerdown', (e) => { if (!m.contains(e.target)) close(); }, o);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }, o);
-  window.addEventListener('blur', close, { signal: mac.signal });
-  signal?.addEventListener('abort', close, { signal: mac.signal });
-  return { element: m, close };
+  const entries = [];
+  fill(collect(entries));
+  const ac = new AbortController();
+  const menu = createContextMenu({ classes: TILE_CLASSES, subOffset: 1 });
+  const element = menu.open(entries, x, y, (action) => runs.get(action)?.(), { extras: false, onClose: () => ac.abort() });
+  signal?.addEventListener('abort', () => menu.close(), { signal: ac.signal });
+  return { element, close: () => menu.close() };
 }
 
 export function wireTile(node, { select, open, menu, remove, rename, signal } = {}) {

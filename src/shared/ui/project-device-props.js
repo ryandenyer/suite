@@ -29,6 +29,7 @@ import { secureLock } from './schema-lock.js';
 import { deviceBusyText } from './device-busy-note.js';
 import { fmtDate, topoLabel } from './project-kit.js';
 import { projectOp, stepLabel as L } from './project-step.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const UNDO_TUNNEL = N_('Tunnel {n} geändert');
 const UNDO_SLOT = N_('Zusätzliche physikalische Adresse {address} geändert');
@@ -50,7 +51,6 @@ export function createProjectDeviceProps(sh) {
   const { entryOf, G, itemOf, makerOfDevice } = sh;
   const { act } = sh;
   const { renderWindow } = sh;
-  const { editingProps } = sh;
   const { undoLabel, undoWrap } = sh;
   const redrawDevice = (...a) => sh.redrawDevice?.(...a);
   const { patchDevice, pwCache, pwKey } = sh;
@@ -140,7 +140,7 @@ export function createProjectDeviceProps(sh) {
     const { value, takeOver } = await certificateDialog(d, dv, {});
     if (!value) return;
     await storeCertificate(d, dv, value, { takeOver });
-    ctx.renderProps();
+    redrawPropsAfterSave(ctx);
   }
   async function certificateDialog(d, dv, opts = {}) {
     const assignedTo = (sn) => { const o = d.project.devices.find((x) => x.id !== dv.id && String(x.serialNumber ?? '').toUpperCase() === sn); return o ? deviceLabel(o) : null; };
@@ -185,17 +185,21 @@ export function createProjectDeviceProps(sh) {
     }
     return true;
   }
-  async function changeSecureCommissioning(d, dv, on) {
+  async function changeSecureCommissioning(d, built, on) {
+    const dv = liveDevice(d, built);
     if (!on && dv.secureCommissioning === true && !(await confirmDeactivation(d, dv))) return null;
     return patchDevice(d, dv.id, 'secureCommissioning', on);
   }
-  async function changeSerialNumber(d, dv, sn) {
+  async function changeSerialNumber(d, built, sn) {
+    const dv = liveDevice(d, built);
     const next = sn === '' ? null : sn;
     if (dv.secureCommissioning !== true || !dv.serialNumber) return patchDevice(d, dv.id, 'serialNumber', next);
     if (dv.serialNumber === next) return null;
     if (!(await confirmDeactivation(d, dv))) return null;
     return patchDevice(d, dv.id, 'serialNumber', next, { secureCommissioning: false });
   }
+
+  const liveDevice = (d, dv) => d.project.devices.find((x) => x.id === dv.id) ?? dv;
 
   function deviceSettings(d, dv) {
     const st = ctx.tabs.find((x) => x.key === tabKey(d.id, dv.id))?.state;
@@ -227,6 +231,8 @@ export function createProjectDeviceProps(sh) {
         return patchDevice(d, dv.id, 'secureTunneling', v === 'on');
       }
       if (k !== 'name') return patchDevice(d, dv.id, k, v);
+      const cur = liveDevice(d, dv);
+      const own = cur.name && cur.name !== std ? cur.name : '';
       const nm = String(v ?? '').trim();
       if (std && (!nm || nm === std)) {
         if (own) return patchDevice(d, dv.id, 'name', '');
@@ -254,7 +260,7 @@ export function createProjectDeviceProps(sh) {
     liveIp.prj = d?.id ?? null;
     const before = JSON.stringify([liveIpOf(dv), liveIp.target]);
     Promise.resolve().then(() => state()).then((s) => { liveIp.devices = Array.isArray(s?.result?.devices) ? s.result.devices : []; liveIp.target = s?.tools?.target ?? null; }, () => {})
-      .finally(() => { liveIp.busy = false; liveIp.at = Date.now(); if (JSON.stringify([liveIpOf(dv), liveIp.target]) !== before && !editingProps()) ctx.renderProps(); });
+      .finally(() => { liveIp.busy = false; liveIp.at = Date.now(); if (JSON.stringify([liveIpOf(dv), liveIp.target]) !== before) redrawPropsAfterSave(ctx); });
   }
 
   function passwordFields(d, dv, app) {
@@ -272,7 +278,7 @@ export function createProjectDeviceProps(sh) {
       Promise.resolve().then(() => api.projects.devices.passwords(d.id, dv.id)).then((v) => {
         if (pwCache.key !== key) return;
         pwCache.values = v ?? {};
-        ctx.renderProps();
+        redrawPropsAfterSave(ctx);
       }, (e) => { if (pwCache.key === key) pwCache.key = ''; setStatus(e.message, e); });
     }
     const sec = pwCache.values;
@@ -299,7 +305,7 @@ export function createProjectDeviceProps(sh) {
         await patchDevice(d, dv.id, 'assignedIp', r.ip);
         setStatus(t('IP-Adresse {ip} aus dem Gerät gelesen.', { ip: r.ip }));
       }
-    } catch (e) { setStatus(e.message, e); } finally { ipRead.busy = false; ctx.renderProps(); }
+    } catch (e) { setStatus(e.message, e); } finally { ipRead.busy = false; redrawPropsAfterSave(ctx); }
   }
 
   function deviceIp(d, dv) {
@@ -387,7 +393,7 @@ export function createProjectDeviceProps(sh) {
     await projectOp(api, { label: label(todo), object, jump }, save);
     renderWindow(d);
     redrawDevice(d);
-    ctx.renderProps();
+    if (ok) redrawPropsAfterSave(ctx); else ctx.renderProps();
     return ok;
   }
   const gaAddress = (d, id) => G.allRows(d).find((r) => r.id === id)?.address ?? '';
@@ -453,9 +459,11 @@ export function createProjectDeviceProps(sh) {
     tunnelPasswords.set(key, null);
     try { tunnelPasswords.set(key, (await api.projects.devices.tunnelPassword(d.id, dv.id, index)).password ?? ''); }
     catch (e) { tunnelPasswords.delete(key); setStatus(e.message, e); return; }
-    ctx.renderProps();
+    redrawPropsAfterSave(ctx);
   }
-  async function patchTunnel({ d, dv, index }, body) {
+  async function patchTunnel({ d, dv: built, index }, body) {
+    const dv = liveDevice(d, built);
+    let saved = false;
     const save = async () => {
       try {
         const r = await api.projects.devices.updateTunnel(d.id, dv.id, index, body);
@@ -463,6 +471,7 @@ export function createProjectDeviceProps(sh) {
         if ('password' in body) tunnelPasswords.set(`${d.id}:${dv.id}:${index}`, body.password);
         if (r.loaded) dv.loaded = r.loaded;
         syncTunnelFields(dv);
+        saved = true;
         setStatus(t('Gespeichert.'));
       } catch (e) { setStatus(e.message, fieldRefusal(e, 'address' in body || 'number' in body)); }
     };
@@ -470,7 +479,7 @@ export function createProjectDeviceProps(sh) {
     if ('password' in body) await projectOp(api, { label: L(UNDO_TUNNEL_PASSWORD), object: { kind: 'device', id: dv.id, text: deviceLabel(dv) }, jump: { view: 'device', dev: dv.id, kind: 'tunnel', tunnel: index, tab } }, save);
     else await undoWrap(d, dv.id, { label: (slotHasBus(tunnelsOf(dv)[index]) ? undoLabel(UNDO_TUNNEL, { n: index + 1 }) : undoLabel(UNDO_SLOT, { address: tunnelAddressText(dv, tunnelsOf(dv)[index]) })), parts: ['tunnels'], jump: { kind: 'tunnel', tunnel: index, tab } }, save);
     renderWindow(d);
-    ctx.renderProps();
+    if (saved) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
   async function exportKeyring({ d, dv, index }) {
     if (RO) return;

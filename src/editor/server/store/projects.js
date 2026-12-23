@@ -46,6 +46,7 @@ import { createProductRaise } from './projects/product-raise.js';
 import { createProductConvert } from './projects/product-convert.js';
 import { createPrepare } from './projects/prepare.js';
 import { createPrepareHost } from './projects/prepare-host.js';
+import { createSemantic } from './projects/semantic.js';
 import { XmlDocs } from './projects/xml-doc.js';
 import { journalIdleMs } from './projects/journal.js';
 import { createComFacts } from './projects/com-facts.js';
@@ -178,12 +179,13 @@ export function createProjects({ dataDir, catalog, linkedComs = (p, d) => linked
     createProductRaise,
     createProductConvert,
     createPrepare,
+    createSemantic,
     createPrepareHost,
   ]) Object.assign(ctx, create(ctx));
 
   const {
     removeStaleStages, getGroupAddresses, addGroupAddress, updateGroupAddress, copyGroupAddress, moveGroupAddress, guardedBatch, removeGroupAddress,
-    guarded, setGroupAddressStyle, groupAddressAssociations, groupAddressLengths, groupAddressReferences, importGroupAddresses, planGroupAddressImport, linkDevice, unlinkDevice, moveLink, batchLinks,
+    guarded, setGroupAddressStyle, groupAddressAssociations, groupAddressLengths, groupAddressOpcInfo, groupAddressReferences, importGroupAddresses, planGroupAddressImport, linkDevice, unlinkDevice, moveLink, batchLinks,
     listDpts, getBuildings, addSpace, updateSpace, removeSpace, fx, deviceChannelList, groupObjectNumbers, getTopology, addArea,
     updateArea, removeArea, addLine, updateLine, removeLine, addSegment, updateSegment, removeSegment, exists, listProjects, createProject, ensureMaster, getProject, readProjectShared, updateProject, addTodo,
     updateTodo, removeTodo, removeProject, duplicateProject, stageImport, findByEtsId, importPlan, assertOverwriteAllowed, uniqueCopyName,
@@ -194,14 +196,14 @@ export function createProjects({ dataDir, catalog, linkedComs = (p, d) => linked
     rememberDeviceApdu, rememberDeviceApdus, reconstructDevice, reconstructDeviceCalc, removeDevice, changeApplication, checkApplication, changeWithTicket, changeWithTicketPaced, raiseSchema, raiseCheck, upgradeEts6, beginExport, repairProducts,
     listSnapshots, createBackup, backupFile, removeBackup, removeCheckpoint, restoreSnapshot, runScheduled, settlePrune, checkpoint, noteClosed, closedFor, closedError, acquireEdit, heartbeatEdit, releaseEdit, guardEdit, isHolderOrFree, editHolder, touchActivity, idleSweep, activityNow,
     historyScope, historyExit, historyList, historyUndo, historyRedo, historyGoto, historyClear, historyIdle, historyStats, historyState, historyRecordXml, getProjectView, putProjectView,
-    preparePlan, runPrepare, upgradeLockError, workLockError, appChangeLockError, foreignWork, acquireWork, finishRekey, ensureProducts, stopPrepare, prepareHeld, closePrepare,
+    preparePlan, runPrepare, upgradeLockError, workLockError, appChangeLockError, foreignWork, acquireWork, finishRekey, ensureProducts, stopPrepare, prepareHeld, closePrepare, exportSemantic,
   } = ctx;
 
   if (!guest) removeStaleStages();
 
   const api = {
     getGroupAddresses, addGroupAddress, updateGroupAddress, copyGroupAddress, moveGroupAddress, removeGroupAddress: guardedBatch('removeGroupAddress', removeGroupAddress),
-    setGroupAddressStyle: guarded('groupStyle', setGroupAddressStyle), groupAddressAssociations, groupAddressLengths, groupAddressReferences,
+    setGroupAddressStyle: guarded('groupStyle', setGroupAddressStyle), groupAddressAssociations, groupAddressLengths, groupAddressOpcInfo, groupAddressReferences,
     importGroupAddresses: guarded('importGroupAddresses', importGroupAddresses), planGroupAddressImport, linkDevice, unlinkDevice, moveLink, batchLinks, listDpts,
     getBuildings, addSpace, updateSpace, removeSpace: guarded('removeSpace', removeSpace), ...fx, deviceChannelList, groupObjectNumbers,
     removeFunction: guarded('removeFunction', fx.removeFunction), removeTrade: guarded('removeTrade', fx.removeTrade),
@@ -221,6 +223,7 @@ export function createProjects({ dataDir, catalog, linkedComs = (p, d) => linked
     runScheduled, settlePrune, checkpoint, noteClosed, closedFor, closedError, acquireEdit, heartbeatEdit, releaseEdit, guardEdit, isHolderOrFree, editHolder, touchActivity, idleSweep, activityNow,
     historyScope, historyExit, historyList, historyUndo, historyRedo, historyGoto, historyClear, historyIdle, historyStats, historyState, historyRecordXml, getProjectView, putProjectView,
     preparePlan, runPrepare, upgradeLockError, workLockError, appChangeLockError, foreignWork, acquireWork, finishRekey, ensureProducts, stopPrepare, prepareHeld, closePrepare,
+    exportSemantic,
     runLiftJob: (job) => ctx.liftRunner.run(job),
   };
   for (const name of ['getProject', 'readProjectShared', 'listDevices', 'getDevice', 'listCatalog', 'getCatalogEntry', 'listDpts', 'deviceChannelList', 'getDeviceKoTree', 'getBuildings', 'getGroupAddresses', 'getTopology']) {

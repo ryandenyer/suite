@@ -13,7 +13,7 @@ const LOGO = `<path d="M1 50.0049C1 34.6777 5.11523 22.689 13.3457 14.0386C21.57
 <line x1="45.7642" y1="132.978" x2="45.7642" y2="120.978" stroke="currentColor" stroke-width="10"/>
 <rect x="79.7642" y="204.978" width="67" height="67" transform="rotate(-180 79.7642 204.978)" fill="currentColor"/>`;
 
-const pseudo = (x, y, h, ende) => { const bx = x + h * 1.28, w = ende - bx; return `<g fill="currentColor"><rect x="${x}" y="${y}" width="${h}" height="${h}"/><rect x="${bx}" y="${y + h * 0.08}" width="${w}" height="${h * 0.34}"/><rect x="${bx}" y="${y + h * 0.6}" width="${w * 0.7}" height="${h * 0.32}" fill-opacity=".5"/></g>`; };
+const pseudo = (x, y, h, ende) => { const bx = x + h * 1.28, w = ende - bx; return `<g fill="currentColor"><rect x="${x}" y="${y}" width="${h}" height="${h}" fill-opacity=".5"/><rect x="${bx}" y="${y + h * 0.08}" width="${w}" height="${h * 0.34}" fill-opacity=".5"/><rect x="${bx}" y="${y + h * 0.6}" width="${w * 0.7}" height="${h * 0.32}" fill-opacity=".3"/></g>`; };
 
 const terminal = (x0, bottom) => {
   const top = bottom - 7.8;
@@ -37,6 +37,10 @@ function reg(u, { tp = true, lan = false, logo = true } = {}) {
     + `<g fill="currentColor" fill-opacity=".5" stroke="none"><rect x="3.2" y="26.9" width="11.8" height="1"/><rect x="7" y="34.35" width="8" height="1"/><rect x="7" y="40.45" width="8" height="1"/><rect x="7" y="46.25" width="8" height="1"/><rect x="7" y="52.35" width="8" height="1"/></g></svg>`;
 }
 
+const unknownReg = ({ tp, lan }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 40 75" class="is-reg" aria-hidden="true" focusable="false">`
+  + lines(1.1, `<rect x="1.7" y="0" width="33" height="13.3"/><rect x="0" y="13.3" width="36" height="43.7"/><rect x="1.7" y="57" width="33" height="13.7"/>${tp ? terminal(4.2, 70.7) : ''}${lan ? ethernet(3.7, 0) : ''}`)
+  + `<g opacity=".5"><text x="18" y="43.7" text-anchor="middle" font-size="24" font-weight="400" fill="currentColor">?</text></g></svg>`;
+
 const ECKIG = 'M0 0 H50 V50 H0 Z';
 const ABGESCHRAEGT = 'M6 0 H44 L50 6 V44 L44 50 H6 L0 44 V6 Z';
 const upBody = (sw, { tp = true, lan = false, logo = true } = {}, umriss = ABGESCHRAEGT) => lines(sw, `<path d="${umriss}"/>${tp ? terminal(8, 50) : ''}${lan ? ethernet(30, 0) : ''}`)
@@ -57,6 +61,8 @@ const svgOf = (text) => {
   t.innerHTML = text;
   return t.content.firstElementChild;
 };
+
+export const unknownDrawing = ({ tp = false, lan = false } = {}) => svgOf(unknownReg({ tp, lan }));
 
 export function deviceDrawing(device) {
   const ff = device?.formFactor ?? {};

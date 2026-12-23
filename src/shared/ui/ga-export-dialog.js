@@ -13,7 +13,7 @@ import { viewStorage } from '../platform/view-storage.js';
 
 export const GA_EXPORT_KEY = 'openknx.gaExport';
 const ids = { n: 0 };
-const EXT = { xml: 'xml', csv: 'csv', tsv: 'tsv' };
+const EXT = { xml: 'xml', csv: 'csv', tsv: 'tsv', esf: 'esf' };
 const MIME = { xml: 'application/xml', csv: 'text/csv', tsv: 'text/tab-separated-values' };
 const FORMAT_LABEL = { xml: 'ETS-XML', csv: 'CSV', tsv: 'OpenKNX TSV' };
 const CHARSET_LABEL = { 'utf-8': N_('UTF-8'), 'utf-8-bom': N_('UTF-8 mit BOM'), 'windows-1252': N_('Windows-1252 (ANSI)'), 'iso-8859-1': N_('ISO 8859-1') };

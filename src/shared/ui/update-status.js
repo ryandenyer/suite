@@ -44,12 +44,12 @@ export function createUpdateStatus(client, { delay = (fn, ms) => setTimeout(fn, 
     if (state?.checking && pollTimer === null) pollTimer = delay(() => { pollTimer = null; if (!destroyed) load().catch(() => {}); }, pollMs);
     return state;
   }
-  async function check() {
+  async function check(opts) {
     if (phase === 'checking') return state;
     stopTimer();
     phase = 'checking';
     emit();
-    const st = await client.check();
+    const st = await client.check(opts);
     if (destroyed) return state;
     adopt(st);
     phase = 'idle';

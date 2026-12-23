@@ -9,6 +9,8 @@ import { mapKnxprojStructure } from '../../shared/core/knxproj-import.js';
 import { importDeviceValues, importDeviceLinks } from '../../shared/core/knxproj-values.js';
 import { readKnxprod, localize, appLang } from '../../shared/core/knxprod.js';
 import { createInstanceCache } from '../../shared/core/instances.js';
+import { writeZip } from '../../shared/core/zip-write.js';
+import { linkedComs } from './linked-coms.js';
 import { deviceModelOf } from '../../shared/core/knxproj-device-model.js';
 import { readMeta, META_VERSION, appNameTr, hardwareProducts } from '../../shared/core/meta.js';
 import { VALUES_SCHEMA } from '../../shared/core/logic.js';
@@ -16,7 +18,7 @@ import { MAX_TEXT_LENGTH } from '../../shared/core/calc/script-write.js';
 import { effectiveCharset } from '../../shared/core/charset.js';
 import { readDpts, mergeDpts } from '../../shared/core/dpt.js';
 import { modelChannels } from '../../shared/core/function-channels.js';
-import { associationRows, associations as gaAssociations, gaLengths as gaLengthsOf, gaOf, COM_KEY_RE } from '../../shared/core/group-addresses.js';
+import { associationRows, associations as gaAssociations, gaLengths as gaLengthsOf, gaOpcInfo as gaOpcInfoOf, gaOf, COM_KEY_RE } from '../../shared/core/group-addresses.js';
 import { canonical } from '../../shared/core/device-history.js';
 import { applyKeys, channelRefsOf, sameChannelRefs, restoreChannelRefs, valueNormalizer, refOfApp } from '../../shared/core/device-undo-restore.js';
 import { checkComPatch, applyComPatch } from '../../shared/core/com-settings.js';
@@ -175,10 +177,28 @@ export async function openProjectSession(bytes, { password, fileName = 'projekt.
     const hit = { app: parsed, zip: new AdmZip(b.buffer), buffer: b.buffer };
     apps.set(appId, hit);
     while (apps.size > APP_CACHE) apps.delete(apps.keys().next().value);
+    describe(e, appId, parsed);
+    return hit;
+  }
+  function describe(e, appId, parsed) {
     const head = e.apps.find((a) => a.id === appId);
     if (head && !head.languages.length) head.languages = [...(parsed.languages ?? [])];
     if (head && !head.tr) head.tr = appNameTr(parsed);
-    return hit;
+  }
+  function templateOnly(keep) {
+    return (pid, appId) => {
+      if (adopted.has(pid) || apps.has(appId)) return app(pid, appId);
+      if (keep.appId === appId) return keep.hit;
+      const e = byPid.get(pid);
+      const file = e?.apps.some((a) => a.id === appId) ? pd.appEntry(appId)?.file : null;
+      if (!file) return null;
+      keep.appId = null;
+      keep.hit = null;
+      const parsed = readKnxprod(writeZip([{ name: file, raw: container.raw(file) }]), { appId, assets: false }).find((a) => a.id === appId);
+      if (parsed) describe(e, appId, parsed);
+      Object.assign(keep, { appId, hit: parsed ? { app: parsed } : null });
+      return keep.hit;
+    };
   }
 
   const instances = createInstanceCache({ max: 16 });
@@ -194,12 +214,12 @@ export async function openProjectSession(bytes, { password, fileName = 'projekt.
   const instanceModel = (tpl, values) => instances.get(tpl, values ?? {});
 
   const states = new Map();
-  function state(dev) {
+  function state(dev, load = app) {
     if (states.has(dev)) return states.get(dev);
     const device = project.devices.find((x) => x.id === dev);
     if (!device) return null;
     let st = {};
-    const hit = device.appId ? app(device.pid, device.appId) : null;
+    const hit = device.appId ? load(device.pid, device.appId) : null;
     if (hit) {
       const m = deviceModelOf(templateOf(hit, null), ets.get(dev), instances);
       const { charset } = effectiveCharset(m, { project: { charset: s.charset } });
@@ -347,6 +367,7 @@ export async function openProjectSession(bytes, { password, fileName = 'projekt.
       adopted.set(body.pid, { entry, hits: new Map([[body.appId, { app: external.app, zip: external.zip, buffer: external.buffer }]]) });
       entries.push(entry);
     } else if (external) adopted.get(body.pid).hits.set(body.appId, { app: external.app, zip: external.zip, buffer: external.buffer });
+    if (external) linked.clear();
     if (body.appId !== d.appId) removeChannelRefs(project.buildings, dev);
     Object.assign(d, { pid: body.pid, appId: body.appId, modified: new Date().toISOString() });
     if (d.product) {
@@ -615,21 +636,54 @@ export async function openProjectSession(bytes, { password, fileName = 'projekt.
     };
     return modelOf;
   }
-  function warm(modelOf, devs) {
-    for (const d of [...devs].sort((x, y) => (`${x.pid}/${x.appId}` < `${y.pid}/${y.appId}` ? -1 : `${x.pid}/${x.appId}` > `${y.pid}/${y.appId}` ? 1 : 0))) modelOf(d);
+
+  const linked = new Map();
+  const linkKeys = (d) => Object.keys(d.links ?? {}).filter((k) => Array.isArray(d.links[k]) && d.links[k].length);
+  function linkedModels(devs) {
+    const keep = {};
+    const load = templateOnly(keep);
+    const cache = createInstanceCache({ max: 4 });
+    const results = new Map();
+    const compute = (d) => {
+      const st = state(d.id, load) ?? {};
+      const keys = linkKeys(d);
+      const have = linked.get(d.id);
+      if (have && have.st === st && have.pid === d.pid && have.appId === d.appId && keys.every((k) => have.keys.has(k))) return have.value;
+      const hit = d.appId ? load(d.pid, d.appId) : null;
+      let value = null;
+      if (hit) {
+        const lang = st.lang && hit.app.languages?.includes(st.lang) ? st.lang : hit.app.defaultLanguage;
+        value = linkedComs(cache.get(templateOf(hit, lang), st.values ?? {}), st.values, keys, d.appId);
+      }
+      linked.set(d.id, { st, pid: d.pid, appId: d.appId, keys: new Set(keys), value });
+      return value;
+    };
+    const modelOf = (d) => {
+      if (!results.has(d.id)) {
+        let r = null;
+        try { r = compute(d); } catch { r = null; }
+        results.set(d.id, r);
+      }
+      return results.get(d.id);
+    };
+    const group = (d) => `${d.pid}/${d.appId}`;
+    for (const d of devs.filter((x) => linkKeys(x).length).sort((x, y) => (group(x) < group(y) ? -1 : group(x) > group(y) ? 1 : 0))) modelOf(d);
+    Object.assign(keep, { appId: null, hit: null });
+    return modelOf;
   }
+  const devicesOf = (gaIds) => {
+    const ids = new Set(gaIds.flatMap((id) => gaAssociations(project, id).map((x) => x.device)));
+    return project.devices.filter((d) => ids.has(d.id));
+  };
   function associations(gaId) {
-    const modelOf = modelOfDevices();
-    const ids = new Set(gaAssociations(project, gaId).map((x) => x.device));
-    warm(modelOf, project.devices.filter((d) => ids.has(d.id)));
-    return associationRows(project, gaId, modelOf);
+    return associationRows(project, gaId, linkedModels(devicesOf([gaId])));
   }
   function gaLengths(gas = null) {
-    const modelOf = modelOfDevices();
-    const want = gas ? new Set(gas) : null;
-    const involved = want ? new Set([...want].flatMap((id) => gaAssociations(project, id).map((x) => x.device))) : null;
-    warm(modelOf, project.devices.filter((d) => (involved ? involved.has(d.id) : true) && Object.values(d.links ?? {}).some((l) => Array.isArray(l) && l.length)));
-    return gaLengthsOf(project, modelOf, gas);
+    return gaLengthsOf(project, linkedModels(gas ? devicesOf([...new Set(gas)]) : project.devices), gas);
+  }
+
+  function gaOpcInfo() {
+    return gaOpcInfoOf(project, linkedModels(project.devices));
   }
 
   function titledFunctions(v) {
@@ -733,5 +787,5 @@ export async function openProjectSession(bytes, { password, fileName = 'projekt.
     return { ...out, report: { ...out.report, warnings: [...warnings, ...out.report.warnings] } };
   }
 
-  return { project, report, entries: entriesNow, app, state, putState, dpts, associations, gaLengths, titledFunctions, addTodo, updateTodo, removeTodo, restoreTodos, changeApplication, checkApplication, ticketInfo, changeWithTicket, undoState, restoreUndo, stats, cover, coverTag, etsApps, etsAppBytes, attachments, attachmentBytes, productFile, share };
+  return { project, report, entries: entriesNow, app, state, putState, dpts, associations, gaLengths, gaOpcInfo, titledFunctions, addTodo, updateTodo, removeTodo, restoreTodos, changeApplication, checkApplication, ticketInfo, changeWithTicket, undoState, restoreUndo, stats, cover, coverTag, etsApps, etsAppBytes, attachments, attachmentBytes, productFile, share };
 }

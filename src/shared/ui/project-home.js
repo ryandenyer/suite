@@ -8,6 +8,7 @@ import { createUiMultiSelect } from './ui-multiselect.js';
 import { t, locale } from './i18n.js';
 import { collatorFor } from './collator.js';
 import { openTileMenu, wireTile } from './tile-kit.js';
+import { createDropButton } from './drop-button.js';
 import { N_ } from '../core/i18n.js';
 import { deviceIconEl } from './device-icon.js';
 
@@ -30,6 +31,13 @@ import { upgradeTarget, etsClassOf } from '../core/schema-caps.js';
 import { tagBars, schemaBadge, schemaOfNamespace, etsOfNamespace, allTags, keyOf } from './project-tags.js';
 import { viewStorage } from '../platform/view-storage.js';
 import { createToolbarFit } from './toolbar-fit.js';
+
+const EXPORT_FORMATS = [
+  { id: 'knxproj', icon: 'file-code-outline', label: N_('ETS-Projektdatei (.knxproj) …') },
+  { id: 'esf', icon: 'file-export-outline', label: N_('OPC Export (.esf)') },
+  { id: 'jsonld', icon: 'file-export-outline', label: N_('Semantischer Export JSON-LD (.jsonld)') },
+  { id: 'ttl', icon: 'file-export-outline', label: N_('Semantischer Export Turtle (.ttl)') },
+];
 
 const SORT_KEY = 'openknx.prj.home.sort';
 const SORTS = ['modified', 'name', 'created'];
@@ -75,8 +83,10 @@ export function createProjectHome(host, props) {
   const importBtn = toolBtn('import', 'download', t('Importieren'));
   importBtn.title = t('ETS-Projektdatei (.knxproj) als neues Projekt importieren');
   importBtn.addEventListener('click', () => fileInput.click());
-  const exportBtn = toolBtn('export', 'upload', t('Exportieren'));
-  exportBtn.addEventListener('click', () => { if (current()) p.onExport?.(p.selected); });
+  const exportDrop = createDropButton({ icon: 'upload', text: t('Exportieren'), action: 'export',
+    items: () => EXPORT_FORMATS.map((f) => ({ kind: f.id, label: t(f.label), icon: f.icon, action: `export-${f.id}` })),
+    onPick: (format) => { if (current()) p.onExport?.(p.selected, format); } });
+  const exportBtn = exportDrop.element;
   const shareBtn = toolBtn('share', 'share-variant-outline', t('Teilen'));
   shareBtn.addEventListener('click', () => { if (current()) p.onShare?.(p.selected); });
   const sortSelect = createUiSelect(null, {
@@ -136,8 +146,7 @@ export function createProjectHome(host, props) {
   const current = () => p.projects.find((x) => x.id === p.selected) ?? null;
   function syncExport() {
     const cur = current();
-    exportBtn.disabled = !cur || !!cur.upgrading;
-    exportBtn.title = cur ? t('Projekt „{name}“ als ETS-Projektdatei (.knxproj) exportieren', { name: cur.name }) : t('Zuerst ein Projekt wählen');
+    exportDrop.update({ disabled: !cur || !!cur.upgrading, title: cur ? t('Projekt „{name}“ exportieren', { name: cur.name }) : t('Zuerst ein Projekt wählen') });
     shareBtn.hidden = !p.onShare;
     shareBtn.disabled = !cur || !!cur.upgrading;
     shareBtn.title = cur ? t('Ausgewählte Geräte von „{name}“ ohne Projektdaten teilen (z. B. für den Support)', { name: cur.name }) : t('Zuerst ein Projekt wählen');
@@ -162,9 +171,12 @@ export function createProjectHome(host, props) {
       item('delete-outline', N_('Löschen'), () => p.onDelete?.(id), 'danger', 'delete');
       return;
     }
+    const exportItem = () => item('upload', N_('Exportieren'), null, '', '', {
+      sub: (entry) => EXPORT_FORMATS.forEach((f) => entry(f.icon, f.label, () => p.onExport?.(id, f.id), '', '', { action: `export-${f.id}` })),
+    });
     if (p.projects.find((x) => x.id === id)?.archived) {
       if (p.onUnarchive) item('archive-arrow-up-outline', N_('Aus dem Archiv holen'), () => p.onUnarchive(id));
-      item('upload', N_('Exportieren …'), () => p.onExport?.(id));
+      exportItem();
       item('delete-outline', N_('Löschen'), () => p.onDelete?.(id), 'danger', 'delete');
       return;
     }
@@ -175,7 +187,7 @@ export function createProjectHome(host, props) {
     if (p.onClose && me && isOpen(me)) item('close', N_('Schließen'), () => p.onClose(id));
     item('pencil-outline', N_('Umbenennen'), () => p.onRename?.(id), '', 'rename');
     if (p.onDuplicate) item('content-duplicate', N_('Duplizieren'), () => p.onDuplicate(id));
-    item('upload', N_('Exportieren …'), () => p.onExport?.(id));
+    exportItem();
     if (p.onShare) item('share-variant-outline', N_('Teilen …'), () => p.onShare(id));
     if (p.onArchive) item('archive-arrow-down-outline', N_('Archivieren'), () => p.onArchive(id));
     if (p.onSnapshotCreate) item('content-save-outline', N_('Sicherung erstellen …'), () => p.onSnapshotCreate(id));
@@ -381,6 +393,7 @@ export function createProjectHome(host, props) {
     destroy() {
       watch?.disconnect();
       closeMenu();
+      exportDrop.destroy();
       coverCache.clear();
       ac.abort();
       toolFit.destroy();

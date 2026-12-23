@@ -48,6 +48,7 @@ export function createProjectHistory(sh) {
     if (resp?.changed?.addin && resp.changed.project === false) return;
     const d = P.data.get(prj);
     if (!d?.project) return;
+    sh.advancedInvalidate?.();
     const appBefore = new Map(d.project.devices.map((v) => [v.id, v.appId]));
     const targeted = resp?.changed?.links && sh.adoptHistoryLinks ? await sh.adoptHistoryLinks(d, resp.changed.links) : false;
     const byValues = !targeted && resp?.changed?.values && sh.adoptHistoryValues ? await sh.adoptHistoryValues(d, resp.changed.values) : false;

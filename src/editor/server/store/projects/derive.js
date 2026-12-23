@@ -448,6 +448,7 @@ export function xmlDeviceOf({ files, structure, device, box = PLAIN } = {}) {
 export function xmlDevicesOf({ files, structure, box = PLAIN } = {}) {
   return parsedModel(files, structure.key.xml, box).installations[0]?.devices ?? [];
 }
+export const projectModelOf = ({ files, structure, box = PLAIN } = {}) => parsedModel(files, structure.key.xml, box);
 export function primeDevices({ files, structure, box, items } = {}) {
   if (!box?.dir) return;
   const ets = new Map(parsedModel(files, structure.key.xml, box).installations[0]?.devices.map((x) => [x.id, x]) ?? []);

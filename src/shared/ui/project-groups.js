@@ -540,6 +540,7 @@ export function createProjectGroups(deps) {
 
   async function patch(d, id, body) {
     let cancelled = false;
+    let ok = false;
     try {
       const f = find(d, id);
       const key = Object.keys(body)[0];
@@ -555,8 +556,10 @@ export function createProjectGroups(deps) {
       });
       await refresh(d);
       setStatus(cancelled ? t('Der Datentyp wird nicht geändert.') : t('Gespeichert.'));
+      ok = !cancelled;
     } catch (e) { setStatus(e.message, e); }
     render(d);
+    return ok;
   }
 
   async function patchMany(d, ids, body) {
@@ -564,6 +567,7 @@ export function createProjectGroups(deps) {
     if (list.length === 1) return patch(d, list[0], body);
     if (!list.length) return;
     let cancelled = false;
+    let ok = false;
     try {
       const key = Object.keys(body)[0];
       const first = find(d, list[0]);
@@ -581,8 +585,10 @@ export function createProjectGroups(deps) {
       });
       await refresh(d);
       setStatus(cancelled ? t('Der Datentyp wird nicht geändert.') : t('Gespeichert.'));
+      ok = !cancelled;
     } catch (e) { setStatus(e.message, e); }
     render(d);
+    return ok;
   }
 
   async function renameMany(d, ids) {

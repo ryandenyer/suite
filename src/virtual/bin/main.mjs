@@ -11,7 +11,7 @@ import { blockedBy } from '../plant/start-sim.mjs';
 import { enText, enMessage } from '../plant/console-text.mjs';
 import { DEFAULT_STATE_NAME } from '../plant/xml-file.mjs';
 import { parseDataArg } from '../bridge/data-layout.mjs';
-import { createMasterSource } from '../bridge/server-master.mjs';
+import { createMasterSource, raiseConnectAttemptTimeout } from '../bridge/server-master.mjs';
 import { nimmPasswort, nimmRouting, nimmInterface, routingFromEnv, interfaceFromEnv, enabledFromEnv, isIpv4, ISOLATED_ENV, ROUTING_ENV, INTERFACE_ENV } from '../bridge/server-access.mjs';
 import { createKeyringStore } from '../bridge/server-secure.mjs';
 import { ensureDataFormat } from '../bridge/server-durable.mjs';
@@ -57,6 +57,7 @@ export async function main(argv, { out = (t) => console.log(t), err = (t) => con
     out(typeof OPENKNX_VERSION === 'string' && OPENKNX_VERSION ? OPENKNX_VERSION : JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
     return { code: 0 };
   }
+  raiseConnectAttemptTimeout();
   let uiPort = defaultUiPort;
   let uiHost = hostOpt;
   let insecure = false;

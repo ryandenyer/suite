@@ -159,6 +159,12 @@ export function buildCatalog({ applications = null, devices = null, releases = n
     deviceList.push(dev);
   }
 
+  const known = isObject(releases?.data);
+  const releasedApps = known ? apps.filter((app) => app.releases.length > 0) : [...apps];
+  const withFirmware = new Set();
+  for (const app of releasedApps) for (const release of app.releases) for (const asset of release.assets) for (const binary of asset.binaries) if (binary.deviceId) withFirmware.add(binary.deviceId);
+  const releasedDevices = known ? deviceList.filter((d) => withFirmware.has(d.id)) : [...deviceList];
+
   const appOf = (appId) => byAppId.get(normalizeAppId(appId)) ?? null;
   function latestFor(appId, { includePrerelease } = {}) {
     const hit = appOf(appId);
@@ -189,6 +195,6 @@ export function buildCatalog({ applications = null, devices = null, releases = n
   }
   return {
     apps, appOf, latestFor, releasesOf: (key) => byKey.get(key)?.releases ?? [], appOfKey: (key) => byKey.get(key) ?? null, labelOf: (key) => byKey.get(key)?.label ?? key, appOfRepository: (name) => byRepo.get(name) ?? null,
-    devices: deviceList, deviceOf: (id) => byDevice.get(id) ?? null, binariesFor, devicesFor,
+    releasedApps, releasedDevices, devices: deviceList, deviceOf: (id) => byDevice.get(id) ?? null, binariesFor, devicesFor,
   };
 }

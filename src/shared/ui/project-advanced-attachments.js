@@ -11,7 +11,7 @@ const kindText = (a) => (a.kind === 'etsApp' ? t('ETS App') : t('Datei'));
 const ICON = { etsApp: 'puzzle-outline', file: 'paperclip' };
 export const attachmentIcon = (a) => ICON[a?.kind] ?? ICON.file;
 
-export function createAttachmentsPage({ list = [], readonly = false, selected = null, onSelect, onDownload, onAdd, onRemove } = {}) {
+export function createAttachmentsPage({ list = [], readonly = false, selected = null, onSelect, onDownload, onAdd, onRemove, scope = '' } = {}) {
   let cur = list ?? [];
   let sel = selected;
   let table = null;
@@ -57,7 +57,7 @@ export function createAttachmentsPage({ list = [], readonly = false, selected = 
   }
 
   const config = () => ({
-    storeKey: 'openknx.cols.advattachments', cls: 'data-table project-devices-table project-adv-attachments-table', fitCells: true, lead: true,
+    scope, storeKey: 'openknx.cols.advattachments', cls: 'data-table project-devices-table project-adv-attachments-table', fitCells: true, lead: true,
     columns: [
       { key: 'name', title: t('Name'), grow: 3, sample: 'Floorplan-2026-01.pdf' },
       { key: 'kind', title: t('Typ'), sample: t('ETS App') },

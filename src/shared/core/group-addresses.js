@@ -1,5 +1,5 @@
 import { N_, NP_ } from './i18n.js';
-import { effectiveCom, comRef, comFunctionText } from './com-settings.js';
+import { effectiveCom, comRef, comFunctionText, PRIORITIES } from './com-settings.js';
 import { isFree, normalizeFree, freeWalk, freeFind, freeSubtreeIds, freeRangeText } from './group-free.js';
 import { objectSizeBits, dptParts, dptNumber } from './dpt.js';
 import { fmt } from './logic.js';
@@ -361,6 +361,32 @@ export function gaLengths(project, modelOf, only = null) {
     const bits = associationRows(project, n.id, modelOf, index.get(n.id)).map((r) => objectSizeBits(r.size)).find((b) => Number.isFinite(b) && b > 0);
     if (bits) out[n.id] = bits;
   });
+  return out;
+}
+
+export function gaOpcInfo(project, modelOf, only = null) {
+  const index = associationIndex(project);
+  const out = {};
+  if (!index.size) return out;
+  const want = only === null || only === undefined ? null : new Set(only);
+  if (want && !want.size) return out;
+  const numbers = new Map();
+  walkGa(project?.groupAddresses, (n, level, main, middle) => { if (level === 'ga') numbers.set(n.id, main ? gaNumber(main, middle, n) : n.address); });
+  const order = new Map((project.devices ?? []).map((d, i) => [d.id, i]));
+  for (const id of numbers.keys()) {
+    if (!index.has(id) || (want && !want.has(id))) continue;
+    const rows = associationRows(project, id, modelOf, index.get(id));
+    const sized = rows.filter((r) => objectSizeBits(r.size) > 0).sort((a, b) => order.get(a.device) - order.get(b.device) || (a.number ?? Infinity) - (b.number ?? Infinity))[0];
+    const listen = new Set();
+    for (const r of rows) {
+      if (r.send && r.flags?.w) for (const other of r.gas) if (other !== id && numbers.has(other)) listen.add(other);
+    }
+    out[id] = {
+      bits: sized ? objectSizeBits(sized.size) : null,
+      priority: PRIORITIES.includes(sized?.priority) ? sized.priority : 'Low',
+      listen: [...listen].sort((a, b) => numbers.get(a) - numbers.get(b)),
+    };
+  }
   return out;
 }
 

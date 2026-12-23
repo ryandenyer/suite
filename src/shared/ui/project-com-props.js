@@ -9,6 +9,7 @@ import { comKey } from '../core/group-addresses.js';
 import { loadingBox } from './loading-box.js';
 import { dptTree, objectSizeBits } from '../core/dpt.js';
 import { PRIORITY } from './project-kit.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const UNDO_COM_SETTINGS = N_('KO-Einstellungen geändert');
 const UNDO_COM_DPT = N_('Datentyp von KO {num} geändert');
@@ -36,6 +37,17 @@ export function createProjectComProps(sh) {
     return comSettingsFormOf(d, dv, st, st.focus.id, { area });
   }
 
+  function resetOf(base, own) {
+    const c = effectiveCom(base, own);
+    const body = Object.fromEntries(Object.entries({ description: 'desc', priority: 'prio', dpt: 'dpt' }).filter(([, o]) => c.own[o]).map(([k]) => [k, null]));
+    const flags = FLAG_KEYS.filter((k) => c.own.flags[k] && !base.locked?.[k]);
+    if (flags.length) body.flags = Object.fromEntries(flags.map((k) => [k, null]));
+    return body;
+  }
+  const liveDevice = (d, dv) => d.project.devices.find((x) => x.id === dv.id) ?? dv;
+  const afterSaves = (run) => async () => { await sh.saves?.settled(); return run(); };
+  const resetIfOwn = (body, save) => (Object.keys(body).length ? save(body) : redrawPropsAfterSave(ctx));
+
   function comSettingsFormOf(d, dv, st, id, { viewOnly = false, area = null } = {}) {
     const lock = RO || viewOnly;
     const base = st.model.coms[id];
@@ -50,10 +62,9 @@ export function createProjectComProps(sh) {
     const restored = () => t('Kommunikationsobjekt {nr}: Standard der Applikation wiederhergestellt.', { nr });
     const clear = (key, ownKey) => (!lock && c.own[ownKey] ? () => save({ [key]: null }, restored()) : undefined);
     const locked = (k) => !!base.locked?.[k];
-    const ownFlags = FLAG_KEYS.filter((k) => c.own.flags[k] && !locked(k));
-    const OWN = { description: 'desc', priority: 'prio', dpt: 'dpt' };
-    const all = Object.fromEntries(Object.entries(OWN).filter(([, o]) => c.own[o]).map(([k]) => [k, null]));
-    if (ownFlags.length) all.flags = Object.fromEntries(ownFlags.map((k) => [k, null]));
+    const all = resetOf(base, own);
+    const ownFlags = Object.keys(all.flags ?? {});
+    const ownNow = () => resetOf(base, liveDevice(d, dv).coms?.[ref] ?? null);
     const ownText = (o, v) => (c.own[o] ? v ?? '' : '');
     const fields = [
       { key: 'text', label: t('Name'), kind: 'readonly', value: comName(st.model, st.values, base) },
@@ -64,11 +75,11 @@ export function createProjectComProps(sh) {
       { key: 'flags', label: t('Flags'), kind: 'checks', readonly: lock,
         items: FLAG_KEYS.map((k) => ({ key: k, text: t(FLAG_TEXT[k]), value: !!c.flags[k], disabled: locked(k) })),
         clearTitle: t('Flags auf Standard zurücksetzen'),
-        onClear: !lock && ownFlags.length ? () => save({ flags: Object.fromEntries(ownFlags.map((k) => [k, null])) }, restored()) : undefined },
+        onClear: !lock && ownFlags.length ? afterSaves(() => { const { flags } = ownNow(); return resetIfOwn(flags ? { flags } : {}, (b) => save(b, restored())); }) : undefined },
       { key: 'dpt', label: t('Datentyp'), kind: 'list', value: c.dpt ?? '', items: comDptItems(d, base, def.dpt, c.dpt), readonly: lock,
         clearTitle: t('Datentyp auf Standard zurücksetzen'), onClear: clear('dpt', 'dpt') },
       { key: 'reset', kind: 'button', text: t('Alles auf Standard'), title: t('Alle Einstellungen des Kommunikationsobjekts auf Standard zurücksetzen'),
-        disabled: !Object.keys(all).length, onClick: () => save(all, restored()), readonly: lock },
+        disabled: !Object.keys(all).length, onClick: afterSaves(() => resetIfOwn(ownNow(), (b) => save(b, restored()))), readonly: lock },
     ];
     return sh.renderSettings(fields, (key, v) => {
       if (lock) return null;
@@ -100,12 +111,8 @@ export function createProjectComProps(sh) {
     const shown = (key, get) => ({ key, kind: 'readonly', value: common(get) ?? MIXED });
     const lockedAny = (k) => items.some((i) => i.base.locked?.[k]);
     const save = (bodies, msg) => saveComSettingsMulti(d, bodies, msg, area);
-    const all = items.map((i) => {
-      const own = Object.fromEntries(Object.entries({ description: 'desc', priority: 'prio', dpt: 'dpt' }).filter(([, o]) => i.c.own[o]).map(([k]) => [k, null]));
-      const fl = FLAG_KEYS.filter((k) => i.c.own.flags[k] && !i.base.locked?.[k]);
-      if (fl.length) own.flags = Object.fromEntries(fl.map((k) => [k, null]));
-      return { dev: i.dv.id, ref: i.ref, body: own };
-    }).filter((b) => Object.keys(b.body).length);
+    const resets = (devOf) => items.map((i) => ({ dev: i.dv.id, ref: i.ref, body: resetOf(i.base, devOf(i).coms?.[i.ref] ?? null) })).filter((b) => Object.keys(b.body).length);
+    const all = resets((i) => i.dv);
     const sizes = new Set(items.map((i) => objectSizeBits(i.base.size)));
     const dptCur = common((i) => i.c.dpt ?? '');
     const fields = [
@@ -120,7 +127,10 @@ export function createProjectComProps(sh) {
         value: dptCur === undefined ? '\u0000mixed' : dptCur,
         items: comDptItems(d, items[0].base, common((i) => i.def.dpt) ?? '', dptCur || undefined) }] : []),
       { key: 'reset', kind: 'button', text: t('Alles auf Standard'), title: t('Alle Einstellungen der gewählten Kommunikationsobjekte auf Standard zurücksetzen'),
-        disabled: !all.length, onClick: () => save(all, t('{n} Kommunikationsobjekte: Standard der Applikation wiederhergestellt.', { n: items.length })), readonly: lock },
+        disabled: !all.length, onClick: afterSaves(() => {
+          const bodies = resets((i) => liveDevice(d, i.dv));
+          return bodies.length ? save(bodies, t('{n} Kommunikationsobjekte: Standard der Applikation wiederhergestellt.', { n: items.length })) : redrawPropsAfterSave(ctx);
+        }), readonly: lock },
     ];
     return sh.renderSettings(fields, (key, v) => {
       if (lock) return null;
@@ -153,7 +163,7 @@ export function createProjectComProps(sh) {
           st.loading ??= sh.withState(st, () => ctx.loadApp(st.appId)).finally(() => { st.loading = null; });
           if (!loadWatch.has(st)) {
             loadWatch.add(st);
-            st.loading.then(() => { loadWatch.delete(st); if (!sh.editingProps?.()) ctx.renderProps(); }, () => loadWatch.delete(st));
+            st.loading.then(() => { loadWatch.delete(st); redrawPropsAfterSave(ctx); }, () => loadWatch.delete(st));
           }
           waiting = true;
           continue;
@@ -196,7 +206,7 @@ export function createProjectComProps(sh) {
       }
     });
     if (!ok) { await afterLinks(d); return false; }
-    await afterLinks(d);
+    await afterLinks(d, null, { saved: true });
     setStatus(msg);
     return true;
   }
@@ -216,7 +226,7 @@ export function createProjectComProps(sh) {
       ctx.renderProps();
       return false;
     }
-    await afterLinks(d);
+    await afterLinks(d, null, { saved: true });
     setStatus(msg);
     return true;
   }

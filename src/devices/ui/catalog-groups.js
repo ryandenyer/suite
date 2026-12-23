@@ -50,11 +50,11 @@ export function favoriteApps(model, favorites = []) {
   return sortedApps((model?.apps ?? []).filter((a) => set.has(a.key)));
 }
 
-export function groupApps(model, { favorites = [], imports = [], hit = () => true, hitImport = () => true } = {}) {
+export function groupApps(model, { favorites = [], imports = [], hit = () => true, hitImport = () => true, keep = () => true } = {}) {
   const apps = model?.apps ?? [];
   return {
     imports: imports.filter(hitImport),
     favorites: favoriteApps(model, favorites).filter(hit),
-    categories: categoryGroups(sortedApps(apps.filter(hit))),
+    categories: categoryGroups(sortedApps(apps.filter((a) => keep(a) && hit(a)))),
   };
 }

@@ -7,7 +7,7 @@ import { highlightOn } from './highlight-layer.js';
 import { comKey } from '../core/group-addresses.js';
 import { mapComKey, mapGaKey } from '../core/link-map-ops.js';
 import { effectiveCom, comRef, changedComFields, comName, comFunctionText } from '../core/com-settings.js';
-import { columnState, createColumnTable } from './column-table.js';
+import { columnState, createColumnTable, hostScope } from './column-table.js';
 import { createContextMenu } from './context-menu.js';
 import { setRefDrag } from './object-ref-drag.js';
 import { COM_DRAG_TYPE, GA_DRAG_TYPE, MULTI_DRAG_TYPE, isGaDrag, isGaGroupDrag, isComDrag, isAssocDrag, isMultiDrag, gaDragIds } from './topology-tree.js';
@@ -480,7 +480,7 @@ export function createKoTable(ctx) {
     for (const ev of ['mousedown', 'click', 'contextmenu']) art.addEventListener(ev, pull, true);
     pull();
     tables.set(slot, createColumnTable(art, {
-      storeKey: 'openknx.cols.coms', cls: 'data-table', columns: koColumns(pl ? 'project' : 'catalog'), items, lead: true,
+      scope: hostScope(host), storeKey: 'openknx.cols.coms', cls: 'data-table', columns: koColumns(pl ? 'project' : 'catalog'), items, lead: true,
       rowKey: (x) => (x.group ? `g:${x.group.key}` : `o:${x.id}`), rowSig: (o) => JSON.stringify(viewOf(o)),
       search: q ? { query: q, fields: KO_SEARCH_COLUMNS } : null,
       defaultSort: KO_DEFAULT_SORT, grouping: t('Nach Kanälen gruppieren'),
@@ -762,7 +762,7 @@ export function createKoTable(ctx) {
     ];
     const gaText = (o) => o.gas.map((g) => g.text).join(', ');
     tables.set(slot, createColumnTable(art, {
-      storeKey: 'openknx.cols.multicoms', cls: 'data-table', columns, items: rowsOf(many), lead: true, defaultSort: { key: 'dev', dir: 1 },
+      scope: hostScope(host), storeKey: 'openknx.cols.multicoms', cls: 'data-table', columns, items: rowsOf(many), lead: true, defaultSort: { key: 'dev', dir: 1 },
       rowKey: (o) => o.id, rowSig: (o) => JSON.stringify([o.dev, o.number, o.name, o.fn, gaText(o), firstLinkedName(o.gas)]),
       search: q ? { query: q, fields: { nr: 'nr', name: 'name', fn: 'funktion', ga: 'ga', linked: 'verbunden' } } : null,
       value: (o, k) => (k === 'nr' ? o.number : k === 'dev' ? `${o.devNr || 'zzz'} ${o.dev}` : k === 'ga' ? gaText(o) : k === 'linked' ? firstLinkedName(o.gas) : o[k] ?? ''),

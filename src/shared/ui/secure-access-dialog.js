@@ -8,7 +8,7 @@ export const secureUserOk = (v) => /^\d{1,3}$/.test(String(v).trim()) && Number(
 
 const ids = { n: 0 };
 
-export function createSecureAccessDialog(host, { interfaceText = '', purpose = 'tunnel', wrong = false, keyring = null, keyringWrong = false, keyringNotice = null, onClose } = {}) {
+export function createSecureAccessDialog(host, { interfaceText = '', purpose = 'tunnel', wrong = false, busy = null, keyring = null, keyringWrong = false, keyringNotice = null, onClose } = {}) {
   let resolve;
   const result = new Promise((r) => { resolve = r; });
   let closed = false;
@@ -17,7 +17,11 @@ export function createSecureAccessDialog(host, { interfaceText = '', purpose = '
   const frame = createDialogFrame({ kind: 'info', size: 'm', title: t('Zugang zur Secure-Schnittstelle'), icon: 'shield-lock-outline', className: 'keyring-dialog secure-access-dialog', enterSubmits: false, onCancel: () => done(null) });
   const dlg = frame.dialog;
 
-  const userSpin = numberSpinner({ id: `${id}-user`, min: 1, max: 127, value: String(management ? 1 : DEFAULT_TUNNEL_USER), disabled: management, boxClass: 'secure-access-user', attrs: NO_AUTOFILL });
+  const taken = Array.isArray(busy?.users) ? busy.users : [];
+  const free = Array.isArray(busy?.free) ? busy.free : [];
+  let freeUser = DEFAULT_TUNNEL_USER;
+  while (taken.includes(freeUser) && freeUser < 127) freeUser += 1;
+  const userSpin = numberSpinner({ id: `${id}-user`, min: 1, max: 127, value: String(management ? 1 : freeUser), disabled: management, boxClass: 'secure-access-user', attrs: NO_AUTOFILL });
   const user = userSpin.input;
   const input = el('input', 'keyring-input secure-access-password', { id: `${id}-pw`, type: 'password', spellcheck: 'false', ...NO_AUTOFILL });
   const eye = el('button', 'keyring-eye', { type: 'button', tabindex: '-1', title: t('Passwort anzeigen'), 'aria-label': t('Passwort anzeigen'), 'aria-pressed': 'false' }, el('span', 'mdi mdi-eye-outline'));
@@ -39,7 +43,9 @@ export function createSecureAccessDialog(host, { interfaceText = '', purpose = '
   frame.body.append(
     ...(keyringNotice ? [el('p', 'keyring-note secure-access-wrong', { role: 'alert', text: keyringNotice })] : keyringWrong ? [el('p', 'keyring-note secure-access-wrong', { role: 'alert', text: t('Das Passwort des Schlüsselbunds ist falsch.') })] : []),
     ...(wrong ? [el('p', 'keyring-note secure-access-wrong', { role: 'alert', text: t('Passwort falsch – bitte Benutzer und Passwort prüfen.') })] : []),
-    el('p', 'keyring-note', { text: t('Die Schnittstelle {interface} ist gesichert (KNX IP Secure), für sie ist kein Zugang bekannt. Die Angaben bleiben nur im Arbeitsspeicher und sind nach dem Neustart weg.', { interface: interfaceText }) }),
+    el('p', 'keyring-note', { text: free.length
+      ? t('Die bekannten Zugänge zur Schnittstelle {interface} (KNX IP Secure) sind belegt (Benutzer {users}). Freie Tunnel: {free}. Bitte Benutzer und Passwort eines freien Tunnels eingeben. Die Angaben bleiben nur im Arbeitsspeicher und sind nach dem Neustart weg.', { interface: interfaceText, users: taken.join(', '), free: free.join(', ') })
+      : t('Die Schnittstelle {interface} ist gesichert (KNX IP Secure), für sie ist kein Zugang bekannt. Die Angaben bleiben nur im Arbeitsspeicher und sind nach dem Neustart weg.', { interface: interfaceText }) }),
     ...(management ? [el('p', 'keyring-note', { text: t('Für die Geräteverwaltung der Schnittstelle gilt immer der Benutzer 1.') })] : []),
     el('label', 'keyring-label', { for: user.id, text: t('Benutzer') }),
     userSpin.element,

@@ -529,6 +529,7 @@ export function createEngine({ indexedDB = globalThis.indexedDB, crypto = global
       if (!gas.length || gas.length > 100 || !gas.every(isElementId)) return json({ error: t('Ungültige Kennung der Gruppenadresse.') }, 400);
       return json(session.gaLengths(gas));
     }
+    if (rest === 'group-addresses/opc') return json(session.gaOpcInfo());
     if (rest === 'etsapps') return json(session.etsApps());
     if (rest === 'attachments') return json(session.attachments());
     if (m === 'GET' && (x = /^attachments\/([^/]+)$/.exec(rest))) {

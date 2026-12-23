@@ -7,6 +7,9 @@ import {
 import { openTcpSocket } from './tcp-socket.js';
 import { openSecureSocket } from '../knx-secure/ip-secure-tunnel.js';
 import { TCP_ROUTE_BACK_HPAI } from '../knx-secure/ip-secure-wire.js';
+import { isNoMoreConnections } from '../../core/bus-status-text.js';
+import { busyInfo } from '../knx-secure/secure-attempts.js';
+import { occupancyOf } from './tunnel-occupancy.js';
 
 export const SECURE_TUNNEL_USER = 2;
 export const SECURE_USER_TRIAL = [2, 3, 4, 5, 6, 7, 8, 9, 1];
@@ -89,7 +92,7 @@ export function createConnectionTester({ createUdp = () => dgram.createSocket({ 
 
   async function describe({ ip, port }) {
     const { udp: ext, tcp: extTcp } = extendedSearchBytes();
-    const fromExt = (r) => (r ? { caps: tunnelCapabilities(mergeDevice(null, r)), source: 'searchExtended', tunnels: r.tunnelling?.slots?.length || null } : null);
+    const fromExt = (r) => (r ? { caps: tunnelCapabilities(mergeDevice(null, r)), source: 'searchExtended', tunnels: r.tunnelling?.slots?.length || null, slots: occupancyOf(r) } : null);
     const viaExt = fromExt(await ask(openUdp, ext, SERVICE.SEARCH_RESPONSE_EXTENDED, port, ip))
       ?? fromExt(await ask(() => openTcp({ ip, port, timing: { connectMs: T.describeMs } }), extTcp, SERVICE.SEARCH_RESPONSE_EXTENDED, port, ip));
     if (viaExt) return viaExt;
@@ -113,6 +116,7 @@ export function createConnectionTester({ createUdp = () => dgram.createSocket({ 
     if (explicit === 'udp' && !password && secureKnown && caps?.secure === true) return { ok: false, protocol: 'udp', ms: 0, code: 'secureNeedsTcp', capabilities: caps, attempts: [] };
     const wanted = explicit ? [explicit] : caps && !caps.tcp ? ['udp'] : ['udp', 'tcp'];
     const attempts = [];
+    const known = new Map();
     const run = async (protocol, extra = {}) => {
       const t0 = now();
       try {
@@ -125,10 +129,12 @@ export function createConnectionTester({ createUdp = () => dgram.createSocket({ 
         return false;
       }
     };
+    const busyAttempts = () => attempts.filter((a) => a.secure && isNoMoreConnections(a.code, a.detail));
+    const busyParams = () => { const list = busyAttempts(); return list.length ? { params: busyInfo(list.map((a) => ({ user: a.user, tunnels: known.get(a.user) })), info?.slots ?? null) } : null; };
     const answer = (source = null) => {
       const good = attempts.find((a) => a.ok);
-      const shown = good ?? attempts[0];
-      return { ok: !!good, protocol: shown.protocol, ms: shown.ms, ...(caps && { capabilities: caps }), ...(good?.secure && { secure: true, source, user: good.user }), ...(!good && { code: shown.code, detail: shown.detail }), attempts };
+      const shown = good ?? busyAttempts()[0] ?? attempts[0];
+      return { ok: !!good, protocol: shown.protocol, ms: shown.ms, ...(caps && { capabilities: caps }), ...(good?.secure && { secure: true, source, user: good.user }), ...(!good && { code: shown.code, detail: shown.detail, ...busyParams() }), attempts };
     };
     const runUsers = async (extra) => {
       let first = true;
@@ -152,14 +158,15 @@ export function createConnectionTester({ createUdp = () => dgram.createSocket({ 
       let list = [];
       try { list = (accessCandidates ? await accessCandidates(ip, port) : null) ?? []; } catch { list = []; }
       for (const c of list) {
-        const known = Number.isInteger(c.user) && c.user > 0;
-        if (known ? await run('tcp', { password: c.password, user: c.user, authCode: c.authCode ?? null }) : await runUsers({ password: c.password, authCode: c.authCode ?? null })) return answer(c.source ?? null);
+        const withUser = Number.isInteger(c.user) && c.user > 0;
+        if (withUser && c.tunnels) known.set(c.user, c.tunnels);
+        if (withUser ? await run('tcp', { password: c.password, user: c.user, authCode: c.authCode ?? null }) : await runUsers({ password: c.password, authCode: c.authCode ?? null })) return answer(c.source ?? null);
       }
-      const last = attempts[attempts.length - 1];
+      const last = busyAttempts()[0] ?? attempts[attempts.length - 1];
       if (!list.length || last.code === 'secureLogin' || last.code === 'secureServer') {
         return { ok: false, protocol: 'tcp', ms: last?.ms ?? 0, ...(caps && { capabilities: caps }), code: 'passwordRequired', detail: list.length ? 'rejected' : 'none', attempts };
       }
-      return { ok: false, protocol: 'tcp', ms: last.ms, ...(caps && { capabilities: caps }), code: last.code, detail: last.detail, attempts };
+      return { ok: false, protocol: 'tcp', ms: last.ms, ...(caps && { capabilities: caps }), code: last.code, detail: last.detail, ...busyParams(), attempts };
     }
     return answer();
   }

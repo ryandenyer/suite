@@ -11,6 +11,7 @@ import { PORTS } from '../../shared/core/ports.js';
 import { passwordLines } from '../../shared/server/access/password-source.js';
 import { gatewayConfigError, GATEWAY_HOST, GATEWAY_ENV } from '../../shared/server/access/gateway.js';
 import { installProcessGuards } from '../../shared/server/process-guard.js';
+import { raiseConnectAttemptTimeout } from '../../shared/server/connect-timeout.js';
 
 export const portBusyText = (port) => `Port ${port} ist bereits belegt – läuft dort schon ein anderes Programm (z. B. ein zweiter Editor/Viewer)? Anderen Port wählen: PORT=<Port> (Windows PowerShell: $env:PORT=3011; npm run start:editor:dev) oder erstes Argument (Entwicklung: node src/editor/server/index.js 3011 --dev; gebauter Editor: npm run start:editor -- 3011).`;
 
@@ -55,6 +56,7 @@ export function startServer({ dataDir, port = PORTS.editor, host, ui, name = 'Op
     if (bad) return Promise.reject(Object.assign(new Error(bad), { code: 'GATEWAY_CONFIG' }));
     host = GATEWAY_HOST;
   }
+  raiseConnectAttemptTimeout();
   fs.mkdirSync(dataDir, { recursive: true });
   const app = createServer({ dataDir, ui, localOnly, throttle, dev, password, trustProxy, ...(behindGateway ? { behindGateway: true, publicPort: publicPort ?? '', gatewaySecret } : {}), calcSpawn, usb, ...(probeWorker && { probeWorker }), log, about: aboutOf({ version, buildTime, dev }) });
   const { catalog } = app.locals;

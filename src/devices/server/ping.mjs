@@ -77,7 +77,7 @@ export function createPing({ files, send = () => {}, helpers, access = null, man
       const items = body.requests.map((r) => {
         if (way === 'knx') {
           const ia = r && typeof r.address === 'string' ? parseAddress(r.address) : null;
-          if (ia === null || ia === 0 || ia === 0xffff) throw invalid();
+          if (ia === null || ia === 0) throw invalid();
           return { ia, request: { address: iaText(ia) } };
         }
         if (!r || !isCanonicalIpv4(r.ip)) throw invalid();
@@ -103,7 +103,7 @@ export function createPing({ files, send = () => {}, helpers, access = null, man
       let ia = null;
       if (hasAddress) {
         ia = parseAddress(body.address);
-        if (ia === null || ia === 0 || ia === 0xffff) throw new ManagedError(400, 'badAddress', N_('Ungültige Physikalische Adresse des Geräts'));
+        if (ia === null || ia === 0) throw new ManagedError(400, 'badAddress', N_('Ungültige Physikalische Adresse des Geräts'));
       }
       if (hasIp && !isCanonicalIpv4(body.ip)) throw new ManagedError(400, 'badIp', N_('Ungültige IP-Adresse des Geräts'));
       if (!hasAddress && !hasIp) throw new ManagedError(400, 'badAddress', N_('Ungültige Physikalische Adresse des Geräts'));

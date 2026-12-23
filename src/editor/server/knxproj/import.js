@@ -138,7 +138,8 @@ async function prepare(args) {
   try { return await prepareFrom({ ...args, source }); } finally { source?.close(); }
 }
 async function prepareFrom({ projects, buffer: given, source, password, fileName, log, progress, signal, mode, target, allowSameId, factsGuard, allowUnsupportedMedia }) {
-  const check = () => { if (signal?.aborted) throw new StoreError(409, 'Import abgebrochen – es wurde kein Projekt angelegt.', { code: 'cancelled' }); };
+  let saving = false;
+  const check = () => { if (!saving && signal?.aborted) throw new StoreError(409, 'Import abgebrochen – es wurde kein Projekt angelegt.', { code: 'cancelled' }); };
   let last = Date.now();
   const pause = async () => { await tick(); last = Date.now(); check(); };
   const soon = () => (Date.now() - last >= YIELD_MS ? pause() : null);
@@ -384,6 +385,7 @@ async function prepareFrom({ projects, buffer: given, source, password, fileName
 
     progress({ step: 'devices', done: s.devices.length });
     check();
+    saving = true;
     progress({ step: 'save', cancellable: false });
     await tick();
 

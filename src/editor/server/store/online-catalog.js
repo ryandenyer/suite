@@ -6,6 +6,7 @@ import { N_ } from '../../../shared/core/i18n.js';
 import { renameAsync } from '../fs-retry.js';
 import { dataLayout } from '../../../shared/repo/data-layout.mjs';
 import { createOnlineCatalog, MARKET_RE, OnlineCatalogError } from '../../core/online-catalog.js';
+import { KNX_USER_AGENT } from '../../../shared/server/user-agent.mjs';
 
 export const SEARCH_TIMEOUT_MS = 1500;
 
@@ -52,12 +53,12 @@ export function unzipAll(bytes) {
   return new Map(zip.getEntries().filter((e) => !e.isDirectory).map((e) => [e.entryName, new Uint8Array(e.getData())]));
 }
 
-export function createServerOnlineCatalog({ dataDir, fetch = globalThis.fetch, version = '', searchTimeoutMs = SEARCH_TIMEOUT_MS }) {
+export function createServerOnlineCatalog({ dataDir, fetch = globalThis.fetch, searchTimeoutMs = SEARCH_TIMEOUT_MS }) {
   return createOnlineCatalog({
     fetch,
     store: createOnlineCatalogStore({ dataDir }),
     unzip: unzipAll,
     guard: createSearchGuard({ timeoutMs: searchTimeoutMs }),
-    headers: { 'User-Agent': `OpenKNX-Editor${version ? `/${version}` : ''}` },
+    headers: { 'User-Agent': KNX_USER_AGENT },
   });
 }

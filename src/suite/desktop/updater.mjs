@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseAssets, findAsset, ASSETS_FILE } from '../../shared/server/suite/release-assets.js';
+import { suiteUserAgent } from '../../shared/server/user-agent.mjs';
 import { UpdateFailure, classifyError } from '../../shared/core/update-errors.js';
 
 export const UPDATE_DISTRIBUTIONS = ['installer', 'appimage'];
@@ -35,7 +36,7 @@ export function checkAppImageWritable(file = process.env.APPIMAGE, access = fs.a
 }
 
 export function createDesktopUpdater({
-  distribution = '', loadLib, getTarget = () => null, beforeInstall = null, onInstallFailed = null, log = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), installDelayMs = 300,
+  distribution = '', version = '', loadLib, getTarget = () => null, beforeInstall = null, onInstallFailed = null, log = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), installDelayMs = 300,
   fetchImpl = (...a) => globalThis.fetch(...a), arch = process.arch, timeoutMs = 10_000, downloadBase = DOWNLOAD_BASE,
   checkWritable = (dist) => { if (dist === 'appimage') checkAppImageWritable(); }, fileSize = (f) => fs.statSync(f).size,
 } = {}) {
@@ -83,7 +84,7 @@ export function createDesktopUpdater({
   async function fetchEntry(tag) {
     const url = `${feedUrlOf(tag, downloadBase)}${ASSETS_FILE}`;
     let res;
-    try { res = await fetchImpl(url, { headers: { 'User-Agent': 'OpenKNX-Suite' }, signal: AbortSignal.timeout(timeoutMs) }); } catch (e) { throw new UpdateFailure(classifyError(e), `assets.json: ${e?.message ?? e}`); }
+    try { res = await fetchImpl(url, { headers: { 'User-Agent': suiteUserAgent(version) }, signal: AbortSignal.timeout(timeoutMs) }); } catch (e) { throw new UpdateFailure(classifyError(e), `assets.json: ${e?.message ?? e}`); }
     if (res.status === 404) throw new UpdateFailure('file-missing', 'assets.json: HTTP 404');
     if (res.status !== 200) throw new UpdateFailure('bad-response', `assets.json: HTTP ${res.status}`);
     let text;

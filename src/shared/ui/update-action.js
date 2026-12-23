@@ -19,9 +19,9 @@ export function createUpdateAction(status, { onOpen } = {}) {
       return;
     }
     const btn = el('button', `update-action is-${a.kind}`, { type: 'button', 'data-action': a.kind === 'update' ? 'update-open' : 'update-check', ...(a.title ? { title: a.title } : {}) }, ...(icon ? [icon] : []), label);
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (event) => {
       if (a.kind === 'update') { onOpen?.(); return; }
-      status.check().then((st) => { if (hasUpdate(st)) onOpen?.(); }, () => {});
+      status.check({ includeTest: event.shiftKey }).then((st) => { if (hasUpdate(st)) onOpen?.(); }, () => {});
     });
     root.replaceChildren(btn);
   }

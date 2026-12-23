@@ -1,7 +1,7 @@
 import { el } from './dom.js';
 import { t } from './i18n.js';
 import { N_ } from '../core/i18n.js';
-import { statusTextKey, autoNoneText, uniqueErrorText } from '../core/bus-status-text.js';
+import { busyText, autoNoneText, uniqueErrorText } from '../core/bus-status-text.js';
 import { saveBlob } from './catalog-view.js';
 import { columnState, wireColumns } from './column-table.js';
 import { writeClipboard } from './app-context-menu.js';
@@ -27,6 +27,7 @@ import { loadingBox } from './loading-box.js';
 import { displayManufacturer, openKnxMaker } from '../core/meta.js';
 
 const POLL_MS = 300;
+const secureFields = (e) => ({ code: e?.code ?? '', detail: e?.detail, params: e?.params });
 const STOP_WAIT_MS = 5000;
 
 const RUN_TEXT = { halted: N_('Angehalten'), running: N_('Läuft'), ready: N_('Bereit'), terminated: N_('Beendet'), starting: N_('Startet'), shuttingDown: N_('Fährt herunter') };
@@ -47,7 +48,7 @@ const ERROR_TEXT = {
   secureUnsupported: N_('Das Gerät arbeitet im sicheren Modus (KNX Secure), im Projekt ist die sichere Inbetriebnahme aber nicht aktiviert – bitte im Eigenschaften-Panel des Geräts aktivieren (mit dem Gerätezertifikat) oder das Gerät zurücksetzen.'),
 };
 
-export const errorText = (code, detail = '', params = null) => uniqueErrorText({ code, detail, params }, t) ?? autoNoneText({ code, params }, t) ?? t(statusTextKey(code, detail, ERROR_TEXT[code] ?? ERROR_TEXT.connect), { detail });
+export const errorText = (code, detail = '', params = null) => uniqueErrorText({ code, detail, params }, t) ?? autoNoneText({ code, params }, t) ?? busyText({ code, detail, params }, t) ?? t(ERROR_TEXT[code] ?? ERROR_TEXT.connect, { detail });
 const hex4 = (n) => n.toString(16).toUpperCase().padStart(4, '0');
 const dollar = (h) => (h ? `$${String(h).toUpperCase()}` : '');
 const na = () => t('nicht verfügbar');
@@ -266,7 +267,7 @@ export function createDeviceInfo(ctx, deps = {}) {
     let ended = null;
     st.error = '';
     st.pendingCancel = false;
-    let secureCode = '';
+    let secureError = null;
     const row = trackRow(st, groups ? t('Geräteinfo mit Gruppenadressen') : t('Geräteinfo'), () => { if (st.job) api().info.cancel(st.job).catch(() => {}); else st.pendingCancel = true; });
     st.row = row;
     onUpdate();
@@ -283,7 +284,7 @@ export function createDeviceInfo(ctx, deps = {}) {
       st.job = null;
       await localizeName(st, still);
       await syncSerial(st, v, still);
-    } catch (e) { if (still()) { st.error = e?.message ?? String(e); secureCode = e?.data?.code ?? ''; } }
+    } catch (e) { if (still()) { st.error = e?.message ?? String(e); secureError = e?.data ?? null; } }
     if (!still()) { finishRow(st, row, 'cancelled', t('Abgebrochen')); if (ended) ackInfo(ended); return null; }
     st.busy = false;
     st.row = null;
@@ -297,7 +298,7 @@ export function createDeviceInfo(ctx, deps = {}) {
       finishRow(st, row, vv.info.reachable ? 'done' : 'error', vv.info.reachable ? t('Abgeschlossen') : text, st.result);
     } else finishRow(st, row, 'error', text || t('Fehler'));
     if (ended) ackInfo(ended);
-    return vv?.state === 'error' ? (vv.error?.code ?? '') : secureCode;
+    return (vv?.state === 'error' ? vv.error : secureError) ?? {};
   }
   async function localizeName(st, still) {
     if (!st.view?.project || !st.project || !st.device || !still()) return;
@@ -321,9 +322,9 @@ export function createDeviceInfo(ctx, deps = {}) {
   async function start({ project, device, address, groups = false, attach = null }) {
     if (!ctx.programOps?.track) { open({ project, device, address, ...(attach && { attach: { job: attach } }) }); return; }
     const st = { project, device, address, view: null, job: null, error: '', busy: true, row: null, result: null, pendingCancel: false };
-    const code = await readDevice(st, { groups, still: () => true, onUpdate: () => {}, attach });
-    if (code === null) return;
-    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project, code, retry: () => start({ project, device, address, groups }) });
+    const error = await readDevice(st, { groups, still: () => true, onUpdate: () => {}, attach });
+    if (error === null) return;
+    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project, ...secureFields(error), retry: () => start({ project, device, address, groups }) });
   }
 
   function resume(entry) {
@@ -464,10 +465,10 @@ export function createDeviceInfo(ctx, deps = {}) {
       st.note = '';
       st.busy = true;
       st.tablesOnly = false;
-      const code = await readDevice(st, { groups: false, still: () => !st.closed && gen === st.gen, onUpdate: render, attach: id, shown: true });
-      if (code === null) return;
+      const error = await readDevice(st, { groups: false, still: () => !st.closed && gen === st.gen, onUpdate: render, attach: id, shown: true });
+      if (error === null) return;
       render();
-      handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: st.project, code, retry: () => load() });
+      handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: st.project, ...secureFields(error), retry: () => load() });
     }
     async function loadGroups({ attach: id = null, free = !!id } = {}) {
       if (!free && !gate().ok) return;
@@ -475,7 +476,7 @@ export function createDeviceInfo(ctx, deps = {}) {
       let ended = null;
       const gen = ++st.ggen;
       st.gbusy = true;
-      let secureCode = '';
+      let secureError = null;
       st.gerror = '';
       st.note = '';
       st.gview = null;
@@ -494,9 +495,9 @@ export function createDeviceInfo(ctx, deps = {}) {
         st.gjob = null;
         ended = v.id;
         if (v.state === 'done' && v.info) st.gdata = { groups: v.info.groups ?? null, groupsError: v.info.groupsError ?? null, ...(v.info.imageApdu && { imageApdu: v.info.imageApdu }) };
-        else if (v.state === 'error' && v.error) { st.gerror = errorText(v.error.code, v.error.detail, v.error.params); secureCode = v.error.code; }
+        else if (v.state === 'error' && v.error) { st.gerror = errorText(v.error.code, v.error.detail, v.error.params); secureError = v.error; }
         else if (v.state === 'cancelled') st.gerror = t('Abgebrochen');
-      } catch (e) { if (gen === st.ggen) { st.gerror = e?.message ?? String(e); secureCode = e?.data?.code ?? ''; } }
+      } catch (e) { if (gen === st.ggen) { st.gerror = e?.message ?? String(e); secureError = e?.data ?? null; } }
       if (st.closed || gen !== st.ggen) { finishRow(st, row, 'cancelled', t('Abgebrochen')); if (ended) ackInfo(ended); return; }
       st.gbusy = false;
       st.grow = null;
@@ -509,7 +510,7 @@ export function createDeviceInfo(ctx, deps = {}) {
       }
       if (ended) ackInfo(ended);
       render();
-      handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: st.project, code: secureCode, retry: () => loadGroups({ free }) });
+      handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: st.project, ...secureFields(secureError), retry: () => loadGroups({ free }) });
     }
 
     function reconstruct() {

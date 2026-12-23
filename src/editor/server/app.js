@@ -213,7 +213,7 @@ export function createServer({ dataDir, addons = /^(1|true|yes)$/i.test(process.
     const prjPfad = (art) => (j) => `projects/${enc(j.tag.project)}/${art}/jobs/${enc(j.id)}`;
     const devPfad = (rest) => (j) => `projects/${enc(j.tag.project)}/devices/${enc(j.tag.device)}/${rest}/${enc(j.id)}`;
     operations.register('import', importJobs, { path: (j) => `projects/import/jobs/${enc(j.id)}` });
-    operations.register('export', exportOperationJobs(exportJobs), { path: (j) => `projects/${enc(j.tag.project)}/${enc(j.tag.meta?.purpose === 'share' ? 'share' : 'export')}/jobs/${enc(j.id)}` });
+    operations.register('export', exportOperationJobs(exportJobs), { path: (j) => `projects/${enc(j.tag.project)}/${enc(['share', 'semantic'].includes(j.tag.meta?.purpose) ? j.tag.meta.purpose : 'export')}/jobs/${enc(j.id)}` });
     operations.register('password', passwordJobs, { path: prjPfad('password') });
     operations.register('restore', restoreJobs, { path: prjPfad('restore') });
     operations.register('upgrade', upgradeJobs, { path: prjPfad('upgrade') });
@@ -709,7 +709,7 @@ export function createServer({ dataDir, addons = /^(1|true|yes)$/i.test(process.
     projectBusy,
     historyBusy: (prj, ids) => programBusy(prj, ids),
     deviceBusy: (prj, dev) => programBusy(prj, [dev]),
-    lastValues, projects, catalog, upload, diskUpload, exportFiles, serverId, importJobs, passwordJobs, restoreJobs, upgradeJobs, exportJobs, prepareJobs, appCheckJobs, appChangeJobs, imports: { acquire: () => { if (runningImports >= MAX_IMPORTS) return null; runningImports++; return () => { runningImports--; }; } }, dataDir, authNow });
+    lastValues, projects, catalog, upload, diskUpload, exportFiles, serverId, importJobs, passwordJobs, restoreJobs, upgradeJobs, exportJobs, prepareJobs, appCheckJobs, appChangeJobs, imports: { acquire: () => { if (runningImports >= MAX_IMPORTS) return null; runningImports++; return () => { runningImports--; }; } }, dataDir, authNow, about });
 
   app.locals.catalog = catalog;
   app.locals.stateStore = stateStore;

@@ -6,6 +6,10 @@ import { N_ } from '../../../shared/core/i18n.js';
 import { attachmentHeader } from '../../../shared/core/download.js';
 import { importKnxproj, translateReport } from '../knxproj/import.js';
 import { exportKnxproj, translateExportReport } from '../knxproj/export.js';
+import { SEMANTIC_FORMATS } from '../store/projects/semantic.js';
+import { aboutVersion } from '../../../shared/server/dev-version.js';
+import { versionLabel } from '../../../shared/core/version-label.js';
+import { knxprojFileName } from '../../../shared/core/knxproj-share-write.js';
 import { SHARE_NAME, shareFullName } from '../../../shared/core/project-share.js';
 
 export function deliverFile(res, out, { keep = false } = {}) {
@@ -36,7 +40,7 @@ export function exportOperationJobs(exportJobs) {
   };
 }
 
-export function lifecycleRoutes({ app, json, P, projects, catalog, upload, diskUpload = upload, exportFiles, serverId, importJobs, exportJobs, imports, projectBusy, writesRunning, exportLock }) {
+export function lifecycleRoutes({ app, json, P, projects, catalog, upload, diskUpload = upload, exportFiles, serverId, importJobs, exportJobs, imports, projectBusy, writesRunning, exportLock, about = {} }) {
   app.post(`${P}/:prj/lock`, handle(async (req, res) => { await projects.stopPrepare?.(req.params.prj); const out = projects.lockProject(req.params.prj); app.locals.projectConnections?.forget(req.params.prj); res.json(out); }));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   app.post(`${P}/:prj/close`, async (req, res) => {
@@ -169,7 +173,18 @@ export function lifecycleRoutes({ app, json, P, projects, catalog, upload, diskU
     return [...pd.manufacturers, ...(pd.master ? [pd.master] : [])].filter((x) => x.message).slice(0, 30).map(({ state, message }) => ({ state, message }));
   };
   const shareReportOf = (report) => (t) => ({ ...report.share, warnings: translateExportReport(report, t).warnings.slice(0, 30).map((w) => w.message) });
-  for (const kind of ['export', 'share']) {
+  const exportSemantic = async (prj, { format, lang, progress, signal }) => {
+    const program = `OpenKNX Suite ${versionLabel((s) => s, aboutVersion(about.version, about.devHash))}`;
+    const bytes = await projects.exportSemantic(prj, { format, lang, program, signal, progress: ({ step, done, total }) => progress({ step: step === 'pack' ? 'pack' : 'read', ...(total && { done, total }) }) });
+    const fileName = knxprojFileName(projects.readProjectShared(prj).name).replace(/\.knxproj$/, `.${format}`);
+    const w = exportFiles?.writer();
+    if (!w) return { buffer: bytes, file: null, size: bytes.length, fileName, reportOf: () => [] };
+    try { w.write(bytes); } catch (e) { w.abort(); throw e; }
+    const file = w.end();
+    setTimeout(() => file.remove(), 15 * 60 * 1000).unref?.();
+    return { buffer: null, file, size: bytes.length, fileName, reportOf: () => [] };
+  };
+  for (const kind of ['export', 'share', 'semantic']) {
     app.post(`${P}/:prj/${kind}/jobs`, json, handle((req, res) => {
       const prj = req.params.prj;
       projects.getProject(prj);
@@ -178,9 +193,13 @@ export function lifecycleRoutes({ app, json, P, projects, catalog, upload, diskU
       const share = kind === 'share'
         ? { devices: Array.isArray(body.devices) ? body.devices.filter((d) => typeof d === 'string') : [], name: shareFullName(body.name, t(SHARE_NAME)), anonymize: { names: body.omitNames === true, renumber: body.renumber === true } }
         : null;
+      const format = kind === 'semantic' ? SEMANTIC_FORMATS.find((f) => f === body.format) : null;
+      if (kind === 'semantic' && !format) throw new StoreError(400, 'Unbekanntes Exportformat.', { code: 'format' });
+      const lang = typeof req.query.lang === 'string' && req.query.lang ? req.query.lang : undefined;
       if (share && !share.devices.length) throw new StoreError(400, 'Keine Geräte zum Teilen gewählt.', { code: 'noDevices' });
       const release = kind === 'export' ? exportLock?.hold(prj) : null;
       const job = exportJobs.start(async ({ progress, signal }) => {
+        if (format) return exportSemantic(prj, { format, lang, progress, signal }).catch((e) => { if (!(e instanceof StoreError)) console.error(e); throw e; });
         const out = await exportToFile({ projects, catalog, prj, share, progress, signal, t, log: (m) => console.log(m) }).catch((e) => { if (!(e instanceof StoreError)) console.error(e); throw e; });
         return { buffer: out.buffer, file: out.file, fileName: out.fileName, size: out.size, reportOf: (kind === 'share' ? shareReportOf : exportReportOf)(out.report) };
       }, { id: jobWish(req), tag: jobTag(req, { scope: 'window', project: prj, meta: { purpose: kind } }) });

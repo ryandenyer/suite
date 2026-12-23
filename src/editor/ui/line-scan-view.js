@@ -121,12 +121,12 @@ export function createLineScanView(ctx, deps) {
     const part = (x) => (x?.total ? Math.min(1, (x.done ?? 0) / x.total) : 0);
     return { value: Math.round((part(s.scan) * 70 + part(s.collect) * 20 + part(s.read) * 10)), max: 100 };
   }
-  function fail(key, text, code = '') {
+  function fail(key, text, error = null) {
     if (st.shownErr === key) return;
     st.shownErr = key;
     const show = () => ask(text, { title: t('Linien-Scan'), icon: 'alert-circle-outline', buttons: [{ label: t('OK'), value: true, primary: true }] });
-    if (!code) { show(); return; }
-    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: deps.project() || '', code, retry: () => start() }).then((handled) => { if (!handled) show(); });
+    if (!error?.code) { show(); return; }
+    handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: deps.project() || '', code: error.code, detail: error.detail, params: error.params, retry: () => start() }).then((handled) => { if (!handled) show(); });
   }
 
   function pickWhy(r) {
@@ -161,7 +161,7 @@ export function createLineScanView(ctx, deps) {
     q('[data-action="scan-clear"]').disabled = r || runActive() || (!st.job && !st.run);
     const sel = q('#diag-line');
     if (sel) sel.disabled = r || runActive();
-    if (st.job?.state === 'error' && st.job.error) fail(`job:${st.job.id}`, deps.errorText(st.job.error.code, st.job.error.detail, st.job.error.params ?? null), st.job.error.code);
+    if (st.job?.state === 'error' && st.job.error) fail(`job:${st.job.id}`, deps.errorText(st.job.error.code, st.job.error.detail, st.job.error.params ?? null), st.job.error);
     const pv = progressValue();
     const prog = q('.diag-progress');
     prog.max = pv.max;
@@ -367,7 +367,7 @@ export function createLineScanView(ctx, deps) {
     } catch (e) {
       const code = e?.data?.code;
       st.recheck.delete(r.ia);
-      if (await handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: deps.project() || '', code, retry: () => recheckRow(r) })) { if (!st.destroyed) redraw(); return; }
+      if (await handleSecureError({ api: ctx.config.api, unlockProject: ctx.unlockProjectFor, project: deps.project() || '', code, detail: e?.data?.detail, params: e?.data?.params, retry: () => recheckRow(r) })) { if (!st.destroyed) redraw(); return; }
       ask(code === 'busy' ? t('Es läuft bereits ein Linien-Scan.') : deps.errorText(code, e?.data?.detail ?? e?.message ?? '', e?.data?.params ?? null), { title: t('Linien-Scan'), icon: 'alert-circle-outline', buttons: [{ label: t('OK'), value: true, primary: true }] });
     }
     st.recheck.delete(r.ia);

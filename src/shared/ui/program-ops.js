@@ -3,7 +3,7 @@ import { CLOUD_ERROR_TEXT } from '../core/cloud-connect.js';
 import { USB_ERROR_TEXT, usbIdOf } from '../core/usb-connect.js';
 import { usbNotes } from './usb-info.js';
 import { projectDeviceAt } from './usb-context.js';
-import { isNoMoreConnections, NO_MORE_CONNECTIONS_TEXT, uniqueErrorText, autoNoneText } from '../core/bus-status-text.js';
+import { busyText, uniqueErrorText, autoNoneText } from '../core/bus-status-text.js';
 import { LOAD_STATE_TEXT, loadStateKey } from '../core/device-info.js';
 import { t, pt, locale } from './i18n.js';
 import { handleSecureError } from './secure-access-prompt.js';
@@ -205,8 +205,7 @@ export function errorText(err) {
   const params = { ...raw, coupler: addressText(raw.coupler), have: raw.have ?? '', want: raw.want ?? '', ia: addressText(raw.ia), progModeIa: addressText(raw.progModeIa), n: Number.isFinite(raw.timeoutMs) ? Math.round(raw.timeoutMs / 60000) : '', oldIa: addressText(raw.oldIa), detail: err?.detail ?? raw.detail ?? '', code, op: raw.op ?? '', name: raw.name ?? '', size: raw.size ?? '', ...(code === 'addressRange' && Number.isInteger(raw.address) ? { address: `0x${raw.address.toString(16).toUpperCase().padStart(4, '0')}` } : {}),
      ...(Number.isInteger(raw.ga) ? { ga: `${raw.ga >> 11}/${(raw.ga >> 8) & 7}/${raw.ga & 255}` } : {}),
     ...(code === 'differentProgramLoaded' || code === 'ap2ProgramMismatch' ? { found: appIdText(raw.found), expected: appIdText(raw.expected) } : {}) };
-  const msg = isNoMoreConnections(code, params.detail) ? NO_MORE_CONNECTIONS_TEXT
-    : code === 'maskMismatch' && raw.written === true ? N_('Das Gerät im Programmiermodus ist nicht kompatibel mit dem projektierten Applikationsprogramm (gelesen: {found}, erwartet: {expected}). Das Gerät hat jetzt die {ia}.')
+  const msg = code === 'maskMismatch' && raw.written === true ? N_('Das Gerät im Programmiermodus ist nicht kompatibel mit dem projektierten Applikationsprogramm (gelesen: {found}, erwartet: {expected}). Das Gerät hat jetzt die {ia}.')
     : code === 'maskMismatch' && Number.isInteger(raw.progModeIa) ? N_('Das Gerät im Programmiermodus ist nicht kompatibel mit dem projektierten Applikationsprogramm (gelesen: {found}, erwartet: {expected}). Es wurde nichts geschrieben.')
     : code === 'noProgMode' && Number.isFinite(raw.timeoutMs) && raw.timeoutMs >= 60000 ? (Math.round(raw.timeoutMs / 60000) === 1 ? N_('Kein Gerät im Programmiermodus nach einer Minute.') : N_('Kein Gerät im Programmiermodus nach {n} Minuten.'))
     : code === 'secureUnsupported' && (raw.reason === 'project' || raw.reason === 'notYet')
@@ -229,7 +228,7 @@ export function errorText(err) {
             : code === 'unsupportedStep' && raw.reason === 'family' ? ERROR_TEXT.unsupported : ERROR_TEXT[code];
   const unique = uniqueErrorText({ code, detail: params.detail, params: raw }, t);
   const autoNone = autoNoneText({ code, params: raw }, t);
-  let text = unique ?? autoNone ?? (msg ? t(msg, params) : t(GENERIC, params));
+  let text = unique ?? autoNone ?? busyText({ code, detail: params.detail, params: raw }, t) ?? (msg ? t(msg, params) : t(GENERIC, params));
   const lsm = lsmDetail(code, raw);
   if (lsm) text += ` ${lsm}`;
   const appMessage = typeof raw.message === 'string' ? raw.message.trim() : '';
@@ -553,7 +552,7 @@ export function createProgramOps(ctx, { onFinished, pollMs = 600, readOnly = () 
       const answer = (yes) => act((q) => q.answer(e.id, yes)).then((ok) => { if (ok === false) mark.until = stamp() + Math.min(pollMs * 2 ** Math.min(mark.tries, 16), RETRY_MAX_MS); });
       let retried = false;
       const retry = () => { retried = true; return answer(true); };
-      Promise.resolve().then(() => handleSecureError({ api: ctx.config?.api, unlockProject: ctx.unlockProjectFor, project: e.project, code: a.code, retry }))
+      Promise.resolve().then(() => handleSecureError({ api: ctx.config?.api, unlockProject: ctx.unlockProjectFor, project: e.project, code: a.code, detail: a.detail, params: a.params, retry }))
         .catch(() => {}).then(() => { if (!retried && alive) answer(false); });
     }
   }
@@ -659,7 +658,7 @@ export function createProgramOps(ctx, { onFinished, pollMs = 600, readOnly = () 
           fraction: 0, status: 'queued', waiting: false, serialOffer: false, serialAll: false, queued: true, project: e.project,
         };
       }
-      if (e.ask?.kind === 'secureAccess') return failedRow(closedOf({ ...e, state: 'error', error: e.error ?? { code: e.ask.code } }));
+      if (e.ask?.kind === 'secureAccess') return failedRow(closedOf({ ...e, state: 'error', error: e.error ?? { code: e.ask.code, ...(e.ask.params && { detail: e.ask.detail, params: e.ask.params }) } }));
       const x = e.state === 'preparing' ? null : itemOfEntry(e);
       const item = !x ? { id: e.device?.id, state: 'running' } : x.state === 'pending' || x.state === 'running' ? x : { ...x, state: 'running' };
       const a = e.ask;

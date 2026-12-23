@@ -8,6 +8,7 @@ import { attachmentProps, attachmentPropsTabs } from './project-advanced-attachm
 import { createDialog } from './dialog.js';
 import { saveBlob } from './catalog-view.js';
 import { rootOf } from './project-kit.js';
+import { watchRedraw, hasOpenPopup, isEditingField, redrawPropsAfterSave, NO_SAVES } from './deferred-redraw.js';
 
 export function createProjectAdvanced(sh) {
   const { ctx, P, RO } = sh;
@@ -15,6 +16,7 @@ export function createProjectAdvanced(sh) {
   const { coverTagOf } = sh;
   const { projectSettingsGroups, todoApiOf } = sh;
 
+  const saves = sh.saves ?? NO_SAVES;
   const built = new WeakMap();
   const attachments = new WeakMap();
   const live = new Set();
@@ -46,7 +48,7 @@ export function createProjectAdvanced(sh) {
     const safe = (fn) => (fn ? Promise.resolve().then(fn).catch(() => []) : Promise.resolve([]));
     return Promise.all([safe(api?.attachments && (() => api.attachments(id))), safe(api?.etsapps?.list && (() => api.etsapps.list(id)))]);
   }
-  async function reloadAttachments(d) {
+  async function reloadAttachments(d, soft = false) {
     const st = attachState(d);
     const [list, apps] = await fetchAttachments(d.id);
     st.list = Array.isArray(list) ? list : [];
@@ -56,7 +58,7 @@ export function createProjectAdvanced(sh) {
       if (!host.isConnected || !b?.attach) { pages.delete(host); continue; }
       if (b.project === d.id) b.attach.update({ list: st.list, selected: b.x.attachSel ?? null });
     }
-    ctx.renderProps();
+    if (soft) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
 
   const items = (d = null, onLoad = null) => [
@@ -125,10 +127,12 @@ export function createProjectAdvanced(sh) {
     await reloadAttachments(d);
   }
   async function commentAttachment(d, name, comment) {
+    let saved = false;
     try {
       await sh.api.projects.attachmentComment(d.id, name, comment);
+      saved = true;
     } catch (e) { sh.setStatus(e.message, e); }
-    await reloadAttachments(d);
+    await reloadAttachments(d, saved);
   }
 
   function advancedAttachment(x) {
@@ -152,10 +156,18 @@ export function createProjectAdvanced(sh) {
   }
   const pageOf = (x) => (items(rootOf(x)).some((i) => i.id === x.advPage) ? x.advPage : 'settings');
 
+  const watch = (host, st) => watchRedraw(host, {
+    busy: () => { const a = document.activeElement; return hasOpenPopup(host) || (a !== host && host.contains(a)); },
+    redraw: () => { const d = P.data.get(st.project); if (d) renderSettings(d, host); },
+    saves,
+    onStop: () => { st.unwatch = null; },
+  });
+
+  const hardKey = (d) => JSON.stringify([rev, locale(), sh.frozen(d)]);
   const settingsKey = (d) => {
     const p = d.project;
-    return JSON.stringify([rev, locale(), coverTagOf(d.id), P.coverBusy === d.id, p.name, p.description, p.projectNumber, p.contractNumber, p.projectStart, p.projectEnd, p.projectType, p.status,
-      p.tags, p.modified, p.created, p.charset, p.groupAddressStyle, p.archivedVersion, p.devices?.length, p.etsSchema, sh.frozen(d)]);
+    return JSON.stringify([hardKey(d), coverTagOf(d.id), P.coverBusy === d.id, p.name, p.description, p.projectNumber, p.contractNumber, p.projectStart, p.projectEnd, p.projectType, p.status,
+      p.tags, p.modified, p.created, p.charset, p.groupAddressStyle, p.archivedVersion, p.devices?.length, p.etsSchema]);
   };
 
   const card = (cls, icon, title, body, action = null) => el('section', `settings-section ${cls}`, {},
@@ -165,6 +177,7 @@ export function createProjectAdvanced(sh) {
 
   function dispose(host) {
     const st = built.get(host);
+    st?.unwatch?.();
     st?.todo?.destroy();
     st?.security?.destroy();
     st?.attach?.destroy();
@@ -177,29 +190,35 @@ export function createProjectAdvanced(sh) {
   function renderSettings(d, host) {
     const key = settingsKey(d);
     const st = built.get(host);
-    if (st?.page === 'settings' && st.key === key && st.project === d.id && host.firstChild) return;
+    const hard = hardKey(d);
+    const same = st?.page === 'settings' && st.project === d.id && !!host.firstChild;
+    if (same && st.key === key) return;
+    if (same && st.hard === hard && (saves.pending() || isEditingField(host))) { st.unwatch ??= watch(host, st); return; }
+    const draft = same ? host.querySelector('.tag-text')?.value : '';
     dispose(host);
     const boxes = projectSettingsGroups(d).map((g) => card(`project-adv-box project-adv-${g.id}`, g.icon, g.title, g.node));
     host.replaceChildren(page('settings', el('div', 'project-adv-grid', {}, ...boxes)));
-    built.set(host, { page: 'settings', key, project: d.id });
+    const tagText = draft ? host.querySelector('.tag-text') : null;
+    if (tagText && !tagText.value) { tagText.value = draft; tagText.dispatchEvent(new Event('input')); }
+    built.set(host, { page: 'settings', key, hard, project: d.id });
   }
 
-  function renderTasks(d, host) {
+  function renderTasks(d, host, scope) {
     const info = Array.isArray(d.project?.todos) ? todoApiOf(d) : null;
     if (!info) { dispose(host); host.replaceChildren(page('tasks', card('project-adv-tasks', 'clipboard-check-outline', t('Aufgaben'), emptyNote()))); return; }
     const st = built.get(host);
     if (st?.page === 'tasks' && st.project === d.id && st.todo && host.firstChild) { st.todo.update(info); return; }
     dispose(host);
-    const todo = createTasksPage(info);
+    const todo = createTasksPage(info, { scope });
     host.replaceChildren(tablePage('tasks', todo.element));
     built.set(host, { page: 'tasks', project: d.id, todo });
     live.add(host);
   }
 
-  function render(x, pg, host) {
+  function render(x, pg, host, scope) {
     const d = rootOf(x);
     if (!d?.project) return;
-    if (pg === 'tasks') renderTasks(d, host);
+    if (pg === 'tasks') renderTasks(d, host, scope);
     else if (pg === 'attachments' && (!RO || attachmentsOf(d).length)) {
       const list = attachmentsOf(d);
       const st = built.get(host);
@@ -208,7 +227,7 @@ export function createProjectAdvanced(sh) {
       dispose(host);
       if (x.attachSel && !list.some((a) => a.name === x.attachSel)) x.attachSel = null;
       const attach = createAttachmentsPage({
-        list, readonly: ro, selected: x.attachSel ?? null,
+        list, readonly: ro, selected: x.attachSel ?? null, scope,
         onSelect: (name) => { x.attachSel = name; sh.noteRegion?.(x, 'center'); ctx.renderProps(); },
         onDownload: (name) => downloadAttachment(d, name),
         onAdd: (files) => addAttachments(d, x, files),
@@ -225,7 +244,7 @@ export function createProjectAdvanced(sh) {
       const ro = sh.frozen(d);
       if (st?.page === 'security' && st.project === d.id && st.ro === ro && host.firstChild) return;
       dispose(host);
-      const security = renderSecurityPage({ d, api: sh.api, setStatus: sh.setStatus, renderProps: () => ctx.renderProps(), onProjectChanged: () => sh.renderWindow?.(d), readonly: ro });
+      const security = renderSecurityPage({ d, api: sh.api, setStatus: sh.setStatus, renderProps: () => ctx.renderProps(), onProjectChanged: () => sh.renderWindow?.(d), readonly: ro, scope });
       host.replaceChildren(tablePage('security', security.element));
       built.set(host, { page: 'security', project: d.id, security, ro });
     } else renderSettings(d, host);
@@ -240,7 +259,7 @@ export function createProjectAdvanced(sh) {
         renderBar(rootOf(x));
         if (x.attachSel) ctx.renderProps();
       },
-      advRender: (pg, host) => render(x, pg, host),
+      advRender: (pg, host, scope) => render(x, pg, host, scope),
       advDispose: (host) => dispose(host),
     };
   }

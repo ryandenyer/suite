@@ -4,6 +4,8 @@ import { askForm } from './form-dialog.js';
 import { createImportDialog, fmtSize } from './import-dialog.js';
 import { askShare } from './share-dialog.js';
 import { saveBlob } from './catalog-view.js';
+import { exportGaEsf, esfAutoCharset, esfLinkedCount, gaExportBytes } from '../core/ga-export.js';
+import { gaExportFileName } from './ga-export-dialog.js';
 import { t, tn, locale } from './i18n.js';
 import { N_ } from '../core/i18n.js';
 import { probeKnxproj, probeKnxprojId } from '../core/knxproj-container.js';
@@ -112,6 +114,11 @@ const EXPORT_STEPS = [
   { id: 'products', label: N_('Produktdaten zusammenstellen') },
   { id: 'pack', label: N_('Verpacken und prüfen') },
 ];
+const SEMANTIC_STEPS = [
+  { id: 'read', label: N_('Projekt und Produktdaten lesen') },
+  { id: 'pack', label: N_('Datei schreiben') },
+];
+const PROGRESS_AFTER_MS = 600;
 const SHARE_STEPS = [
   { id: 'read', label: N_('Geräte und Topologie lesen') },
   { id: 'project', label: N_('Auszug schreiben') },
@@ -574,6 +581,61 @@ export function createProjectTransfer({ api, setStatus, ask, onImported, onOpen,
     }
   }
 
+  const FILE_EXPORTS = {
+    async esf(prj) {
+      const full = await api.projects.get(prj.id);
+      const info = await api.projects.groupAddresses.opcInfo(prj.id);
+      const projectName = full.name ?? prj.name;
+      const { text } = exportGaEsf(full.groupAddresses ?? { mains: [] }, { info, projectName });
+      if (!esfLinkedCount(text)) throw new Error(N_('Keine Gruppenadresse ist verknüpft – es gibt nichts zu exportieren.'));
+      const composed = text.normalize('NFC');
+      const { bytes } = gaExportBytes(composed, 'esf', esfAutoCharset(composed));
+      return { blob: new Blob([bytes], { type: 'text/plain' }), name: gaExportFileName(projectName, 'esf') };
+    },
+    jsonld: (prj) => semanticFile(prj, 'jsonld'),
+    ttl: (prj) => semanticFile(prj, 'ttl'),
+  };
+  async function semanticFile(prj, format) {
+    const from = Date.now();
+    const run = await runExportDialog({
+      title: t('Projekt exportieren'), name: prj.name, steps: SEMANTIC_STEPS,
+      start: ({ onProgress, signal }) => api.projects.exportSemantic(prj.id, format, { signal, onProgress: (x) => { if (Date.now() - from >= PROGRESS_AFTER_MS && x.state === 'running') onProgress(x); } }),
+      cancelledText: t('Abgebrochen – es wurde nichts exportiert.'), failedText: t('Das Projekt wurde nicht exportiert.'),
+    });
+    if (run.cancelled) { setStatus(t('Export von „{name}“ abgebrochen.', { name: prj.name })); return null; }
+    if (run.failed) { setStatus(t('Export von „{name}“ fehlgeschlagen: {error}', { name: prj.name, error: run.failed.message })); return null; }
+    run.dlg?.destroy();
+    return run.res;
+  }
+
+  async function exportFile(prj, format, { isOpen = () => false } = {}) {
+    if (!prj) return;
+    if (running) { setStatus(t('Es läuft bereits ein Import oder Export.'), 'hint'); return; }
+    running = true;
+    if (beforeSend && !(await sendReady(prj))) return;
+    let opened = false;
+    try {
+      for (;;) {
+        try {
+          const file = await FILE_EXPORTS[format](prj);
+          if (file) saveBlob(file.blob, file.name);
+          return;
+        } catch (e) {
+          if (isLocked(e) && !opened) {
+            if (!(await unlockProject({ ...prj, ...e.data }))) { setStatus(t('Export von „{name}“ abgebrochen.', { name: prj.name })); return; }
+            opened = !isOpen(prj.id);
+            continue;
+          }
+          setStatus(t('Export von „{name}“ fehlgeschlagen: {error}', { name: prj.name, error: t(e.message) }), true);
+          return;
+        }
+      }
+    } finally {
+      running = false;
+      if (opened && !isOpen(prj.id)) { try { await api.projects.lock(prj.id); } catch { } }
+    }
+  }
+
   async function shareProject(prj, { isOpen = () => false } = {}) {
     if (!prj) return;
     if (running) { setStatus(t('Es läuft bereits ein Import oder Export.'), 'hint'); return; }
@@ -626,5 +688,5 @@ export function createProjectTransfer({ api, setStatus, ask, onImported, onOpen,
     }
   }
 
-  return { importFiles, exportProject, shareProject, unlockProject, changePassword, busy: () => running };
+  return { importFiles, exportProject, exportFile, shareProject, unlockProject, changePassword, busy: () => running };
 }

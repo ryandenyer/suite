@@ -983,7 +983,7 @@ export function createProjectPane(host, props) {
     if (!p.centerTabs.some((x) => x.key === 'busif')) { busifView?.destroy(); busifView = null; busifList.replaceChildren(); return; }
     if (unseen(busifList)) return;
     busifView ??= createGaBusif(busifList, {
-      linkDrag: p.linkDrag, readonly: () => p.readonly, lock: () => p.busifLock,
+      scope: p.tableScope, linkDrag: p.linkDrag, readonly: () => p.readonly, lock: () => p.busifLock,
       onDropTunnels: (items) => p.onBusifDrop?.(items),
       onUnlink: (row) => p.onBusifUnlink?.(row),
       onOpen: (row) => p.onBusifOpen?.(row),
@@ -1127,7 +1127,7 @@ export function createProjectPane(host, props) {
     const cur = items.find((x) => x.id === p.advPage);
     advBar.replaceChildren(...(cur ? [el('button', 'active', { role: 'tab', type: 'button', 'aria-selected': 'true', title: cur.title, 'data-center': 'advanced' },
       el('span', `mdi mdi-${cur.icon}`), el('span', '', { text: cur.title }), el('span', 'tab-badge'))] : []));
-    p.advRender?.(p.advPage, advSlot);
+    p.advRender?.(p.advPage, advSlot, p.tableScope);
     advBar.classList.toggle('is-table', !!advSlot.querySelector('.project-adv-page.is-table'));
   }
 

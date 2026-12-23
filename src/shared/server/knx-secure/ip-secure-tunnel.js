@@ -140,7 +140,8 @@ export function openSecureSocket({
       if (stage !== 'open') { const e = new IpSecureError('closed'); if (cb) cb(e); else out.emit('error', e); return; }
       writeInner(Uint8Array.from(bytes)).then(() => cb?.(null), (e) => cb?.(e));
     };
-    out.close = () => {
+    out.close = (cb) => {
+      if (typeof cb === 'function') { if (sock.destroyed) setImmediate(cb); else sock.once('close', () => cb()); }
       if (stage === 'closed') return;
       deliberate = true;
       if (stage === 'open') {

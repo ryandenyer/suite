@@ -27,6 +27,7 @@ export default {
   'Diese Version aktualisiert sich nicht selbst; „Herunterladen“ öffnet die Release-Seite.': 'This version does not update itself; "Download" opens the release page.',
   'Das Herunterladen ist fehlgeschlagen: {reason}': 'The download failed: {reason}',
   'Das Image aktualisiert sich nicht selbst. Auf dem Docker-Rechner ausführen:': 'The image does not update itself. Run on the Docker host:',
+  'In der Compose-Datei zuerst das Image-Tag latest durch test ersetzen.': 'First replace the image tag latest with test in the compose file.',
   'ohne Compose:': 'without Compose:',
   'Danach den Container neu erstellen. Die Daten im Volume /data bleiben erhalten.': 'Then recreate the container. The data in the /data volume is kept.',
   'Befehl kopieren': 'Copy command',

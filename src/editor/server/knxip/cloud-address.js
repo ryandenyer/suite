@@ -1,3 +1,5 @@
+import { KNX_USER_AGENT } from '../../../shared/server/user-agent.mjs';
+
 export const CLOUD_MAPPING_URL = 'https://openapi.knx.org/v1/serviceMapping/cloudconnect/';
 export const LOOKUP_MS = 8000;
 const MAX_ANSWER = 4096;
@@ -18,7 +20,7 @@ export function lookupCloudAddress({ serial, request, signal, timeoutMs = LOOKUP
     const fail = (why) => reject(new Error(why));
     const limit = setTimeout(() => { req.destroy(); fail('timeout'); }, timeoutMs);
     limit.unref?.();
-    const req = request(new URL(serial, CLOUD_MAPPING_URL), { agent: false, signal, headers: { Accept: 'application/json' } });
+    const req = request(new URL(serial, CLOUD_MAPPING_URL), { agent: false, signal, headers: { Accept: 'application/json', 'User-Agent': KNX_USER_AGENT } });
     req.on('close', () => clearTimeout(limit));
     req.on('error', (e) => fail(e?.code ?? 'connect'));
     req.on('response', (res) => {

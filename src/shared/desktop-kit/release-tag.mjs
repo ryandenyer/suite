@@ -27,7 +27,7 @@ export function pruefeVersion(release) {
   return v;
 }
 
-export const imageTagNamen = (art, version) => (art === 'test' ? [`test-${version}`, 'test'] : [version, 'latest']);
+export const imageTagNamen = (art, version) => (art === 'test' ? [`test-${version}`, 'test'] : [version, 'latest', 'test']);
 
 export const imageTags = (image, art, version) => imageTagNamen(art, version).map((t) => `${image}:${t}`);
 

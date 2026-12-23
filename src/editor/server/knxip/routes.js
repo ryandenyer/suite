@@ -10,6 +10,7 @@ import { CLOUD_ERROR_TEXT, cloudSerialOf } from '../../../shared/core/cloud-conn
 import { USB_ERROR_TEXT, usbIdOf, usbKey } from '../../../shared/core/usb-connect.js';
 import { createConnectionTester, accessCandidatesFor } from '../../../shared/server/knxip/connection-test.js';
 import { isRouterTunnel, routingSecuredBySearch, CONNECTION_AUTO } from '../../../shared/core/knxip.js';
+import { busyText, isNoMoreConnections } from '../../../shared/core/bus-status-text.js';
 import { readKeyring, KeyringReadError } from '../../../shared/server/knx-secure/keyring.js';
 import { CloudTokenError, MAX_TOKEN } from './cloud-tokens.js';
 import { createSecureAccessSessionApi, unlockKeyringFor } from '../../../shared/server/knxip/secure-access-session-api.js';
@@ -36,6 +37,7 @@ const projectIdOf = (b) => (typeof b.project === 'string' && b.project.length <=
 export function busFailure(req, e) {
   if (Object.hasOwn(CLOUD_ERROR_TEXT, e.code)) return { status: 502, error: req.t(CLOUD_ERROR_TEXT[e.code], { detail: e.detail || '?' }), code: e.code };
   if (Object.hasOwn(USB_ERROR_TEXT, e.code)) return { status: 409, error: req.t(USB_ERROR_TEXT[e.code], { detail: e.detail || '?' }), code: e.code };
+  if (e.params?.users && isNoMoreConnections(e.code, e.detail)) return { status: 502, error: busyText(e, req.t), code: e.code, detail: e.detail, params: { users: e.params.users, ...(e.params.tunnels && { tunnels: e.params.tunnels }), ...(e.params.noAccess && { noAccess: e.params.noAccess }) } };
   switch (e.code) {
     case 'passive': return { status: 409, error: req.t('Im Busmonitor wird nichts gesendet.'), code: 'busmonitorActive' };
     case 'notConnected': case 'none': return { status: 409, error: req.t('Keine Verbindung zum Bus.'), code: e.code };
@@ -71,7 +73,7 @@ function groupSendFailure(req, res, e, { read = false } = {}) {
   }
   if (e instanceof BusError) {
     const known = busFailure(req, e);
-    if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }) });
+    if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }), ...(known.params && { params: known.params }) });
     return res.status(e.code === 'timeout' ? 504 : 502).json({ error: req.t('Fehler bei der Verbindung zum Bus ({detail}).', { detail: e.detail || e.code }), code: e.code });
   }
   return res.status(500).json({ error: req.t('Interner Fehler: {detail}', { detail: String(e?.message ?? e) }) });
@@ -490,7 +492,7 @@ export function diagnosticsRoutes(app, { discovery, connections, monitor, bus, b
         if (readFor !== null && !cloudVia) lastValues?.cancelRead(readFor, b.ga);
         if (!(e instanceof BusError)) return res.status(500).json({ error: req.t('Interner Fehler: {detail}', { detail: String(e?.message ?? e) }) });
         const known = busFailure(req, e);
-        if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }) });
+        if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }), ...(known.params && { params: known.params }) });
         if (e.code === 'timeout') return res.status(504).json({ error: req.t('Das Gerät hat das Telegramm nicht bestätigt.'), code: e.code });
         res.status(502).json({ error: req.t('Das Gerät hat das Telegramm abgelehnt ({detail}).', { detail: e.detail }), code: e.code });
       }
@@ -534,7 +536,7 @@ export function diagnosticsRoutes(app, { discovery, connections, monitor, bus, b
       const res = { status(c) { status = c; return res; }, json(b) { resolve({ status, body: value ? { ...b, value } : b }); return res; } };
       sendOf({ monitorInst: inst, monitorMode: 'group', testRun: true, body, t, secureValue: (v) => { value = v; } }, res).then(() => resolve({ status: 500, body: { code: 'internal' } }), reject);
     });
-    const describeError = (x, t) => busFailure({ t }, new BusError(x.code, x.detail))?.error ?? t('Fehler bei der Verbindung zum Bus ({detail}).', { detail: x.detail || x.code });
+    const describeError = (x, t) => busFailure({ t }, Object.assign(new BusError(x.code, x.detail), x.params ? { params: x.params } : {}))?.error ?? t('Fehler bei der Verbindung zum Bus ({detail}).', { detail: x.detail || x.code });
     const runs = createTestRuns({ createRunBus, sendVia, open: openSecure, projectExists, describeError, log,
       onValue: lastValues && ((project, tg, dir) => { lastValues.receive(project, tg, dir, openSecure); if (tg?.service === 'response') lastValues.cancelRead(project, tg.dst); }) });
     testRuns = runs;
@@ -596,7 +598,7 @@ export function diagnosticsRoutes(app, { discovery, connections, monitor, bus, b
         }
         if (e instanceof BusError) {
           const known = busFailure(req, e);
-          if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }) });
+          if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }), ...(known.params && { params: known.params }) });
           return res.status(e.code === 'timeout' ? 504 : 502).json({ error: req.t('Fehler bei der Verbindung zum Bus ({detail}).', { detail: e.detail || e.code }), code: e.code });
         }
         res.status(500).json({ error: req.t('Interner Fehler: {detail}', { detail: String(e?.message ?? e) }) });
@@ -673,7 +675,7 @@ export function diagnosticsRoutes(app, { discovery, connections, monitor, bus, b
       }
       if (e instanceof BusError) {
         const known = busFailure(req, e);
-        if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }) });
+        if (known) return res.status(known.status).json({ error: known.error, code: known.code, ...(known.detail !== undefined && { detail: known.detail }), ...(known.params && { params: known.params }) });
         return res.status(e.code === 'timeout' ? 504 : 502).json({ error: req.t('Fehler bei der Verbindung zum Bus ({detail}).', { detail: e.detail || e.code }), code: e.code });
       }
       return res.status(500).json({ error: req.t('Interner Fehler: {detail}', { detail: String(e?.message ?? e) }) });

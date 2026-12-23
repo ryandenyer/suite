@@ -21,6 +21,7 @@ import { setPanelTab, panelTabOf } from './panel-tab.js';
 import { planReveal, isRevealAction, REVEAL_ACTION } from './extension-reveal.js';
 import { extensionTabKey } from './device-tabs.js';
 import { selectedComs } from './ko-table.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const UNDO_LINK = N_('KO {num} „{name}“ mit {ga} verknüpft');
 const UNDO_LINK_NONAME = N_('KO {num} mit {ga} verknüpft');
@@ -264,7 +265,7 @@ export function createProjectLinks(sh) {
     dv.loaded = Object.fromEntries(Object.entries(dv.loaded).filter(([k]) => !gone.includes(k)));
     if (!isActive(d.id)) return;
     renderWindow(d);
-    ctx.renderProps();
+    redrawPropsAfterSave(ctx);
   }
 
   const loadedPending = new Map();
@@ -293,7 +294,7 @@ export function createProjectLinks(sh) {
     }
     if (!changed || !isActive(d.id)) return;
     renderWindow(d);
-    ctx.renderProps();
+    redrawPropsAfterSave(ctx);
   }
   api.onHistory?.((prj, info) => { if (prj && Array.isArray(info?.loadedReset) && info.loadedReset.length) syncLoadedSoon(prj, info.loadedReset); });
 
@@ -313,7 +314,7 @@ export function createProjectLinks(sh) {
     ctx.renderProps();
   }
 
-  async function afterLinks(x, onFresh = null) {
+  async function afterLinks(x, onFresh = null, { saved = false } = {}) {
     const d = rootOf(x);
     resetGaLengths(d);
     try { await refresh(d); onFresh?.(); } catch (e) { setStatus(e.message, e); }
@@ -322,7 +323,7 @@ export function createProjectLinks(sh) {
     if (!isActive(d.id)) return;
     renderWindow(d);
     redrawDevice(d);
-    ctx.renderProps();
+    if (saved) redrawPropsAfterSave(ctx); else ctx.renderProps();
   }
   function adoptLinkResult(d, devId, res, gas, keyed = {}) {
     const dv = d.project?.devices.find((x) => x.id === devId);
@@ -357,7 +358,7 @@ export function createProjectLinks(sh) {
     for (let i = 0; i < 5 && (d.refreshPending ?? 0) > 0; i++) { try { await d.refreshing; } catch { } }
     const dv0 = d.project?.devices.find((v) => v.id === devId);
     const before = dv0 ? dv0.links ?? {} : undefined;
-    if (!adoptLinkResult(d, devId, res, gas, keyed)) { const r = await afterLinks(d); onDone?.(); return r; }
+    if (!adoptLinkResult(d, devId, res, gas, keyed)) { const r = await afterLinks(d, null, { saved: true }); onDone?.(); return r; }
     if (sh.refreshGaLengths) sh.refreshGaLengths(d, gas); else resetGaLengths(d);
     if (reload) { loadAssocs(d); if (d.lowerOpen) loadAssocs(d.lower); }
     if (!isActive(d.id)) { onDone?.(); return undefined; }
@@ -368,7 +369,7 @@ export function createProjectLinks(sh) {
       onDone?.();
       if (deviceDraws === drawn) redrawDevice(d);
     } finally { d.linkRows = null; }
-    ctx.renderProps();
+    redrawPropsAfterSave(ctx);
     return undefined;
   }
   async function adoptHistoryLinks(x, lk) {
@@ -473,7 +474,7 @@ export function createProjectLinks(sh) {
     gaText: (st, id) => { const f = G.find(P.data.get(st.prj), id); return f ? `${f.level === 'ga' ? f.text : ''} ${f.node?.name ?? ''}`.trim() : id; },
     deviceName: (st) => { const dv = P.data.get(st.prj)?.project?.devices.find((x) => x.id === st.dev); return dv ? deviceLabel(dv) : ''; },
     wrap: (st, info, fn) => undoWrap(P.data.get(st.prj), st.dev, info, fn),
-    after: (st) => afterLinks(P.data.get(st.prj)),
+    after: (st) => afterLinks(P.data.get(st.prj), null, { saved: true }),
   });
 
   let deviceDraws = 0;

@@ -9,6 +9,7 @@ import { developerModeOn } from '../platform/developer-mode.js';
 import { isDevSel } from './project-kit.js';
 import { settleReveal } from './extension-reveal.js';
 import { applyPanelTab, adoptPanelTab, setPanelTab } from './panel-tab.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 export function createProjectDeviceAreas(sh) {
   const { ctx, api, P, quiet4xx, restoreStatus, RO, setStatus, statusMark, tabKey } = sh;
@@ -19,7 +20,6 @@ export function createProjectDeviceAreas(sh) {
   const { ensureWindow, renderWindow, syncTakeButton, takeButton } = sh;
   const { ensureHome, noteCoverTags } = sh;
   const clearDeviceFocus = (...a) => sh.clearDeviceFocus(...a);
-  const editingProps = (...a) => sh.editingProps(...a);
   const selectPageByName = (...a) => sh.selectPageByName(...a);
 
   const catalogWhere = (d) => (d.panel === 'products' ? 'upper' : d.lowerOpen && d.lower.panel === 'products' ? 'lower' : null);
@@ -246,7 +246,7 @@ export function createProjectDeviceAreas(sh) {
     const drawn = lowerDrawn;
     renderWindow(d, 'lower');
     if (lowerDrawn === drawn) renderLowerDevice(d);
-    if (!editingProps()) ctx.renderProps();
+    redrawPropsAfterSave(ctx);
     notePanelTabs(d, 'lower');
     ctx.pullDeviceHash?.(st, 'split');
   }

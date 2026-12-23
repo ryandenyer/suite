@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 import { BUS_ACCESS_MIN_SCHEMA, busAccessKey, busAccessLabel, busAccessSchemaOk, busAccessWritable } from '../core/bus-access.js';
+import { redrawPropsAfterSave } from './deferred-redraw.js';
 
 const BUS_AUTO = 'auto';
 const BUS_SAVED = '__saved';
@@ -13,7 +14,7 @@ const REASON = {
   name: () => t('Der Name dieses Tunnels ist als feste Verbindung nicht geeignet.'),
 };
 
-export function createBackboneConnection({ ctx, RO = false, editingProps = () => false } = {}) {
+export function createBackboneConnection({ ctx, RO = false } = {}) {
   const live = { list: null, at: 0, busy: false, mod: null };
   const diagnostics = () => (RO || !ctx.config?.modules?.backboneConnection ? null : ctx.config?.api?.diagnostics ?? null);
   const choiceOf = (key) => live.list?.find((c) => c.key === key);
@@ -56,7 +57,7 @@ export function createBackboneConnection({ ctx, RO = false, editingProps = () =>
       const s = await api.state();
       if (s?.result && Array.isArray(s.result.devices)) live.list = live.mod.liveChoices(s.result, s.multicast);
     }).catch(() => {})
-      .finally(() => { live.busy = false; live.at = Date.now(); if (sig() !== before && !editingProps()) ctx.renderProps(); });
+      .finally(() => { live.busy = false; live.at = Date.now(); if (sig() !== before) redrawPropsAfterSave(ctx); });
   }
 
   function schemaLock(project) {

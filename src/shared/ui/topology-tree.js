@@ -88,7 +88,12 @@ export function createTopologyTree(host, props) {
   let rowNo = 0;
   const rowOf = new Map();
   let hover = null;
-  const stopHover = () => { if (hover) clearTimeout(hover.timer); hover = null; };
+  const stopHover = () => {
+    if (!hover) return;
+    clearTimeout(hover.timer);
+    hover = null;
+    document.removeEventListener('dragend', stopHover, true);
+  };
   const root = el('div', 'topology-tree', { role: 'tree', tabindex: '0', 'data-tooltip-at': 'mouse' });
   host.append(root);
 
@@ -220,8 +225,10 @@ export function createTopologyTree(host, props) {
       r.addEventListener('dragenter', () => {
         if (!alive || hover?.key === n.key) return;
         stopHover();
-        hover = { key: n.key, timer: setTimeout(() => { hover = null; if (alive) p.onToggle?.(n); }, EXPAND_DELAY) };
+        hover = { key: n.key, timer: setTimeout(() => { stopHover(); if (alive) p.onToggle?.(n); }, EXPAND_DELAY) };
+        document.addEventListener('dragend', stopHover, true);
       });
+      r.addEventListener('drop', stopHover);
       r.addEventListener('dragleave', (e) => { if (hover?.key === n.key && !r.contains(e.relatedTarget)) stopHover(); });
     }
     if (n.refuse) {

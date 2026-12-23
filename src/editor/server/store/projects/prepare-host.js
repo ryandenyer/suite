@@ -3,13 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isLegacy } from '../../../../shared/server/product-places.js';
-import { UPGRADE, workDir } from './base.js';
+import { N_ } from '../../../../shared/core/i18n.js';
+import { StoreError, UPGRADE, workDir } from './base.js';
 import { late } from './ctx.js';
 import { flushDeferred, hasBarrier } from './deferred.js';
 import { rawSize } from './io.js';
 import { background } from './xml-doc.js';
 import { cachesRenewed, dropDerived, dropMemory } from './derive.js';
 import { convertError } from './product-convert.js';
+import { semanticCancelled } from './semantic.js';
 import { holdAlive, releaseOwnedLock } from './work-owner.js';
 import { templateBytes } from './model-cache.js';
 import { workerFits } from '../memory-budget.js';
@@ -26,7 +28,7 @@ export function createPrepareHost(ctx) {
   const runner = ctx.prepareRunner;
   if (!runner) return { prepareRunProjects: () => [], prepareRunning: () => false, prepareHeld: () => false, haltPrepare: () => {}, stopPrepare: () => undefined, closePrepare: async () => {}, renewFactsLater: () => {}, settleFactsWorker: async () => {} };
   const { exporting, keys, preparing, prepareChecked, prepareFailed, writeCount } = ctx;
-  const { boxOf, dirOf, exists, factsAdopt, factsGather, factsSame, lockState, prepareNeeded, productsRunning, productWritesAt, readProjectShared, refreshFacts, xmlSizes } = late(ctx, 'boxOf', 'dirOf', 'exists', 'factsAdopt', 'factsGather', 'factsSame', 'lockState', 'prepareNeeded', 'productsRunning', 'productWritesAt', 'readProjectShared', 'refreshFacts', 'xmlSizes');
+  const { beginExport, boxOf, dirOf, exists, factsAdopt, factsGather, factsSame, lockState, prepareNeeded, productsRunning, productWritesAt, readProjectShared, refreshFacts, xmlSizes } = late(ctx, 'beginExport', 'boxOf', 'dirOf', 'exists', 'factsAdopt', 'factsGather', 'factsSame', 'lockState', 'prepareNeeded', 'productsRunning', 'productWritesAt', 'readProjectShared', 'refreshFacts', 'xmlSizes');
   const setDerivedFrom = ctx.noteDerivedFrom;
   const hold = (ctx.prepareHold = new Set());
   const runs = new Map();
@@ -341,8 +343,54 @@ export function createPrepareHost(ctx) {
     } catch { } finally { if (!had) ctx.openProjects?.delete(prj); }
   }
 
+  async function exportSemantic(prj, { format, lang, program, progress = () => {}, signal = null }) {
+    const reading = () => progress({ step: 'read' });
+    await ensureProducts(prj, { signal, progress: reading });
+    for (let other; (other = runs.get(prj)); ) await other.settled;
+    if (closed || signal?.aborted) throw semanticCancelled();
+    const { cipher } = boxOf(prj);
+    const dir = dirOf(prj);
+    flushDeferred(dir);
+    const token = crypto.randomUUID();
+    const run = { prj, dir, level: 0, held: false, dropped: false, tag: `w${token.slice(0, 8)}`, waiters: new Set(), facts: true };
+    const job = {
+      mode: 'semantic', dataDir: ctx.dataDir, prj, token, hostToken: ctx.ownerToken, hostRaise: ctx.raisePending.has(prj), backup: ctx.backup(), parser: ctx.parserSum, tag: run.tag,
+      checked: [], failed: [], semantic: { format, lang, program },
+    };
+    const k = keys.get(prj);
+    const end = beginExport(prj);
+    const notAlive = holdAlive(token);
+    const worker = runner.start(job, cipher && { ...cipher, zip: k?.zip, plain: k?.plain }, {
+      waiting: reading, started: () => flushDeferred(dir), progress, log: (m) => console.log(m), console: (level, text) => console[level](text), hold: () => false, release: () => {},
+    });
+    run.halt = (n) => { run.level = Math.max(run.level, n); worker.halt(n); };
+    run.kill = () => { run.dropped = true; worker.kill(); };
+    const abort = () => run.kill();
+    signal?.addEventListener('abort', abort, { once: true });
+    let answer = null;
+    const work = (async () => {
+      try { answer = await worker.done; } catch (e) {
+        if (e?.extra?.code === 'prepareMemory') throw new StoreError(409, N_('Der Export braucht mehr Arbeitsspeicher, als dafür vorgesehen ist ({mb} MB).'), { code: 'exportMemory' }, e.params);
+        if (e?.extra?.code === 'prepareFailed') throw new Error(`Worker abgebrochen: ${e.params?.reason ?? ''}`);
+        throw e;
+      } finally {
+        signal?.removeEventListener('abort', abort);
+        notAlive();
+        releaseOwnedLock(path.dirname(workDir(dir, UPGRADE)), token);
+        if (!answer || answer.stopped) sweep(run);
+        runs.delete(prj);
+        end();
+      }
+      if (!answer.result) throw semanticCancelled();
+      return Buffer.from(answer.result.buffer, answer.result.byteOffset, answer.result.byteLength);
+    })();
+    run.settled = work.then(() => {}, () => {});
+    runs.set(prj, run);
+    return work;
+  }
+
   return {
-    renewFactsLater, settleFactsWorker,
+    renewFactsLater, settleFactsWorker, exportSemantic,
     prepareRunProjects: () => [...runs.keys(), ...hold],
     preparePlan: (prj) => prepareNeeded(prj), runPrepare, ensureProducts, noteDerivedFrom, prepareRunning: (prj) => runs.has(prj), prepareHeld: (prj) => hold.has(prj),
     haltPrepare: (prj) => { stopPrepare(prj); }, stopPrepare, closePrepare,

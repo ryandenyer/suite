@@ -19,7 +19,6 @@ const APPS_TAB = ['apps', APP_ICON, 'Applikationen'];
 const INFO_TABS = [['info', 'information-outline', 'Info']];
 const TABS = [['general', 'information-outline', 'Allgemein'], ['devices', DEVICE_ICON, 'Firmwares']];
 const KIND_SHORT = { uf2: N_('UF2'), factory: N_('Factory'), bin: N_('BIN'), gz: N_('GZ') };
-const KIND_TEXT = { uf2: N_('UF2'), factory: N_('Factory-Image (.factory.bin)'), bin: N_('Firmware (.bin)'), gz: N_('Firmware gepackt (.bin.gz)') };
 
 export function shortFileName(f) {
   const base = String(f.base ?? '');
@@ -43,7 +42,7 @@ export const fwColumns = () => [
   { key: 'deviceId', title: t('Geräte-ID'), grow: 0, minWidth: 80, sample: 'REG1-LAN-TP-Base', shrink: 'middle' },
 ];
 
-export function createCatalogProps({ store, menu, onError = () => {}, onOpenApp = null, knowsApp = () => true, labelOfApp = (key) => key, onOpenDevice = null, knowsDevice = () => false, deviceApps = () => [], onShowApp = null }) {
+export function createCatalogProps({ store, menu, onError = () => {}, onOpenApp = null, knowsApp = () => true, labelOfApp = (key) => key, onOpenDevice = null, knowsDevice = () => false, nameOfDevice = () => null, deviceApps = () => [], onShowApp = null }) {
   let ctx = null;
   let alive = true;
   const fw = new Map();
@@ -172,8 +171,8 @@ export function createCatalogProps({ store, menu, onError = () => {}, onOpenApp 
       const id = it.main.name;
       shownFiles.set(id, { f: it.main, v: it.v, a });
       const tr = el('tr', 'catalog-fw-file', { 'data-file': id, tabindex: '-1', title: it.v.files.map((f) => f.name).join(NL) });
-      const kindTitle = it.v.files.map((f) => `${t(KIND_SHORT[f.kind] ?? f.kind)}: ${t(KIND_TEXT[f.kind] ?? f.kind)}`).join(NL);
-      return { tr, cells: { device: el('span', '', { text: it.v.name || '–', title: it.v.files.map((f) => f.base).join(NL) }), deviceId: el('span', '', { text: deviceIdOf(it.v), title: `${deviceIdOf(it.v)}${NL}${kindTitle}` }) } };
+      const deviceId = deviceIdOf(it.v);
+      return { tr, cells: { device: el('span', '', { text: it.v.name || '–', title: it.v.files.map((f) => f.base).join(NL) }), deviceId }, titles: { deviceId: nameOfDevice(deviceId) || deviceId } };
     };
     const decorate = () => { const first = ct.table.querySelector('tbody tr[data-file]'); if (first && !ct.table.querySelector('tbody tr[data-file][tabindex="0"]')) first.tabIndex = 0; };
     const redraw = () => { shownFiles = new Map(); ct.update({ items, columns: fwColumns() }); decorate(); };
