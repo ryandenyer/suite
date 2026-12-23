@@ -1052,4 +1052,11 @@ export default {
   'Ungültige Angabe „oldIas“.': 'Invalid value for "oldIas".',
   'Ungültige Angabe „state“.': 'Invalid value for "state".',
   'Ungültige Angabe „entry“.': 'Invalid value for "entry".',
+  'Das Projekt ist in einem Fenster geöffnet, das Mitbearbeiten ist dort nicht eingeschaltet.': 'The project is open in a window where joint editing is not turned on.',
+  'Das Fenster mit dem Projekt antwortet nicht.': 'The window with the project does not answer.',
+  'Eine andere Änderung läuft noch.': 'Another change is still running.',
+  'Das Fenster mit dem Projekt lässt gerade keine Änderung zu.': 'The window with the project does not allow a change right now.',
+  'Das Projekt ist hier nicht zum Bearbeiten geöffnet.': 'The project is not open for editing here.',
+  'Die Mitbearbeitung wurde beendet.': 'Joint editing has ended.',
+  'Das Ziel fehlt.': 'The target is missing.',
 };

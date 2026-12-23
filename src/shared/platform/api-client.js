@@ -1385,6 +1385,12 @@ export function createApiClient({ transport, lang = () => 'de-DE', uiLang = SOUR
         for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         return call('POST', prjPath(prj, '/keyring/import'), { file: btoa(bin), password });
       },
+      companion: {
+        status: (prj, run) => call('GET', prjPath(prj, `/companion${run ? `?run=${enc(run)}` : ''}`), undefined, { background: true }),
+        set: (prj, on) => call('PUT', prjPath(prj, '/companion'), { on: !!on }, { background: true }),
+        activity: (prj, limit) => call('GET', prjPath(prj, `/companion/activity?limit=${limit}`), undefined, { background: true }),
+        answer: (prj, id, data) => call('POST', prjPath(prj, '/companion/answer'), { id, data }, { background: true }),
+      },
       history: {
         list: (prj) => call('GET', prjPath(prj, '/history'), undefined, { background: true }),
         undo: (prj, step) => call('POST', prjPath(prj, '/history/undo'), { step }),

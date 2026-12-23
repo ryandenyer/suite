@@ -277,6 +277,33 @@ export function createProjectUndo(ctx) {
     }
   }
 
+  const OUTSIDE_WAIT_MS = 8000;
+  async function outside(prj, fn) {
+    const end = Date.now() + OUTSIDE_WAIT_MS;
+    const pause = () => new Promise((r) => setTimeout(r, 30));
+    while (running > 0 && Date.now() < end) await pause();
+    if (running > 0) return fn(false, 'busy');
+    running++;
+    gen++;
+    emit(prj, 'busy');
+    try {
+      do {
+        if (!(await settle(prj))) return await fn(false, 'unsaved');
+        if (unsettled(prj)) { if (loads.has(prj)) await loads.get(prj); else if (!read(prj) && !failed.has(prj)) await load(prj); else await pause(); }
+      } while (unsettled(prj) && Date.now() < end);
+      if (unsettled(prj)) return await fn(false, 'busy');
+      const resp = await fn(true);
+      if (!resp) return resp;
+      try { await ctx.afterProjectHistory?.(prj, resp); } catch (e) { ctx.setStatus?.(String(e?.message ?? e), e); }
+      await load(prj);
+      return resp;
+    } finally {
+      running--;
+      queue.length = 0;
+      emit(prj, 'busy');
+    }
+  }
+
   function followUp(prj, undoing, { resp, step, since }) {
     const my = ++gen;
     const alive = () => gen === my;
@@ -384,7 +411,7 @@ export function createProjectUndo(ctx) {
   const clearedText = (reason) => t(CLEARED, { reason: reasonText(reason) });
 
   return {
-    list, load, hold, jumpTo,
+    list, load, hold, jumpTo, outside,
     undo: (prj, since = chosen) => fresh(prj, () => undo(prj, since)),
     redo: (prj, since = chosen) => fresh(prj, () => redo(prj, since)),
     goto: (prj, index, since = chosen) => {

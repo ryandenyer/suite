@@ -104,6 +104,8 @@ import { aboutVersion } from '../../shared/server/dev-version.js';
 import { createMakerIconStore } from './store/maker-icons.js';
 import { createAddonStore } from './store/addons.js';
 import { addonRoutes } from './routes/addons.js';
+import { createCompanion, companionGate, companionRoutes } from './routes/companion.js';
+import { keyOf } from './routes/projects-session.js';
 
 export { NO_CACHE, CONTENT_HEADERS } from './routes/kit.js';
 export { LOCK_FREE, EDIT_FREE, isEditFree } from './routes/projects-guard.js';
@@ -341,6 +343,9 @@ export function createServer({ dataDir, addons = /^(1|true|yes)$/i.test(process.
     }
     res.status(r.status).json(r.json);
   });
+
+  const companion = createCompanion({ projects, keyOf, send: (type, data) => app.locals.events?.send(type, data) });
+  app.use('/api', companionGate(companion));
 
   app.get('/api/state/:pid/:appId', (req, res) => {
     try { res.json(getState(req.params.pid, req.params.appId) ?? {}); } catch (e) {
@@ -680,7 +685,7 @@ export function createServer({ dataDir, addons = /^(1|true|yes)$/i.test(process.
       return d ? projects.infoTarget(prj, d.id) : { address, model: null, describe: null, projectGroups: null };
     },
     cloudSend, groupSend, groupSendTargets: (prj, ga) => projects.groupSendTargets(prj, ga), groupObjects: (prj, dev, ga) => projects.groupObjectNumbers(prj, dev, ga),
-    editGuard: (req, prj) => { if (typeof prj === 'string' && projects.exists(prj)) { projects.guardEdit(prj, windowOf(req)); projects.touchActivity(prj); } },
+    editGuard: (req, prj) => { if (typeof prj === 'string' && projects.exists(prj)) { projects.guardEdit(prj, req.companionFor?.(prj) ?? windowOf(req)); projects.touchActivity(prj); } },
     online, onlineTarget: (prj, dev) => {
       const d = projects.readProjectShared(prj).devices?.find((x) => x.id === dev);
       if (!d) throw new StoreError(404, N_('Gerät nicht gefunden.'));
@@ -700,6 +705,7 @@ export function createServer({ dataDir, addons = /^(1|true|yes)$/i.test(process.
   projects.prepareVeto = (prj) => projectBusy(prj);
   const projectBusy = (prj) => online.busyFor(prj) || (() => { const j = program.latest?.(); const v = j && program.view(j); return !!v && v.state === 'running' && v.project === prj; })() || programQueue.busy(prj);
   projectRoutes(app, {
+    companion,
     projectBusy,
     historyBusy: (prj, ids) => programBusy(prj, ids),
     deviceBusy: (prj, dev) => programBusy(prj, [dev]),

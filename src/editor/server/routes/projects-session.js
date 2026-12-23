@@ -3,8 +3,9 @@ import express from 'express';
 import { handle, sendError, windowOf, pageOf } from './kit.js';
 import { StoreError } from '../store/projects.js';
 
+export const keyOf = (win) => crypto.createHash('sha256').update(String(win)).digest('hex').slice(0, 16);
+
 export function sessionRoutes({ app, json, P, projects, historyBusy }) {
-  const keyOf = (win) => crypto.createHash('sha256').update(String(win)).digest('hex').slice(0, 16);
   app.post(`${P}/:prj/edit-session`, json, handle((req, res) => {
     const prj = req.params.prj;
     const r = projects.acquireEdit(prj, windowOf(req), { takeover: req.body?.takeover === true, page: pageOf(req) });

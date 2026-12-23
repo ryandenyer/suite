@@ -29,6 +29,7 @@ import { createFindKey } from '../ui/find-key.js';
 import { createMemoryTransfer } from '../ui/memory-transfer.js';
 import { createShell } from '../ui/shell.js';
 import { createServerWatch } from '../ui/server-watch.js';
+import { createCompanionUi } from '../ui/companion.js';
 import { createOperationsResume } from '../ui/operations-resume.js';
 import { createServerOffline } from '../ui/server-offline.js';
 import { createSearchBox, SEARCH_DELAY_MS } from '../ui/search-box.js';
@@ -478,7 +479,10 @@ async function start(spec, settings, preloaded = null) {
   }
   if (config.features.serverEvents) {
     const watch = createServerWatch(ctx);
-    ctx.startServerWatch = () => watch.start();
+    ctx.startServerWatch = () => {
+      watch.start();
+      if (ctx.projectUndo && ctx.config.api.projects?.companion && $('#companion-tools')) ctx.companion ??= createCompanionUi(ctx, { host: $('#companion-tools') });
+    };
   }
   ctx.startFailed = splashFail;
 

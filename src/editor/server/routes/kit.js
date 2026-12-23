@@ -5,7 +5,7 @@ import { cleanMeta } from '../operations.js';
 
 export const NO_CACHE = 'no-cache';
 
-export const windowOf = (req) => windowIdOf(req.get('X-OpenKNX-Window'));
+export const windowOf = (req) => req.companionWin ?? windowIdOf(req.get('X-OpenKNX-Window'));
 export const pageOf = (req) => windowIdOf(req.get('X-OpenKNX-Page'));
 export const opOf = (req) => windowIdOf(req.get('X-OpenKNX-Op'));
 

@@ -1565,4 +1565,13 @@ export default {
   'Es lassen sich höchstens {n} Einträge auf einmal zuordnen ({m} gewählt).': 'At most {n} entries can be assigned at once ({m} selected).',
   'Zu viele Ziele ({m}) – höchstens {n}: auf die erste gewünschte Zeile ziehen, die Liste filtern oder weniger markieren.': 'Too many targets ({m}) – at most {n}: drop onto the first row you want, filter the list or mark fewer.',
   'Es lassen sich höchstens {n} Verknüpfungen auf einmal ändern.': 'At most {n} links can be changed at once.',
+  'KI-Assistent': 'AI assistant',
+  'KI-Assistent (MCP): darf mitbearbeiten': 'AI assistant (MCP): may edit along',
+  'KI-Assistent (MCP): Mitbearbeiten ist aus': 'AI assistant (MCP): editing along is off',
+  'Mitbearbeiten in diesem Projekt erlauben': 'Allow editing along in this project',
+  'Aktivität': 'Activity',
+  'Der Assistent ändert das Projekt neben diesem Fenster. Offene Eingaben werden vorher gespeichert, die Ansicht aktualisiert sich selbst, und Rückgängig nimmt auch seine Schritte zurück.': 'The assistant changes the project alongside this window. Open entries are saved first, the view refreshes itself, and Undo also takes back its steps.',
+  'Der Assistent kann das Projekt lesen, aber nicht ändern, solange es hier geöffnet ist.': 'The assistant can read the project but not change it while it is open here.',
+  'Noch keine Aufrufe.': 'No calls yet.',
+  'Der Assistent hat das Projekt geändert: {label}': 'The assistant changed the project: {label}',
 };

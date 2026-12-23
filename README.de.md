@@ -168,6 +168,10 @@ docker run -d --name openknx-suite --network host -v openknx-suite-data:/data \
 - **Aktualisieren:** mit systemd `sudo systemctl restart openknx-suite`, sonst `docker pull ghcr.io/openknx/suite:latest`, den Container mit `docker rm -f openknx-suite` entfernen und den Beispielaufruf wiederholen. Deine Daten im Volume bleiben erhalten. Nach einem Neustart meldest du dich einmal neu an.
 - **Sichern:** sichere das Volume `/data` (im Beispiel `openknx-suite-data`).
 
+### Mitbearbeiten durch einen KI-Assistenten (MCP)
+
+Ein Programm wie ein MCP-Server kann ein Projekt ändern, während es in deinem Fenster geöffnet ist. Das ist standardmäßig aus: Schalte es je Projekt über den Roboter-Knopf in der Werkzeugleiste des Projekts ein. Dein Fenster speichert offene Eingaben, hält bei jeder Änderung kurz an und aktualisiert sich danach selbst. Einzelheiten (englisch): [docs/joint-editing.md](docs/joint-editing.md)
+
 ## Ohne Docker (Node)
 
 Du brauchst Node 24 oder neuer. Hol das Repo und starte die Suite. `npm start` installiert die Abhängigkeiten und baut das Programm beim ersten Start selbst (das dauert einige Minuten):

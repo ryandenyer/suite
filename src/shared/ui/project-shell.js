@@ -146,6 +146,7 @@ export function createProjectShell(ctx) {
     onProjectReady: (fn) => sh.onProjectReady?.(fn),
     ensurePrepared: (id) => sh.ensurePrepared?.(id) ?? Promise.resolve(true),
     projectPending: (id) => sh.projectPending?.(id) ?? false,
+    projectHeld: (id) => !!sh.editSession?.isHolder(id) && !!P.data.get(id)?.project && !P.data.get(id).project.archived,
     onEditLock: (data) => sh.editSession?.handleEvent({ type: 'editLock', data }),
     onProjectClosed: (data) => sh.onProjectClosed?.(data),
     onProjectUpgrade: (data) => sh.onProjectUpgrade?.(data),

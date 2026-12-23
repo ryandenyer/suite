@@ -23,6 +23,8 @@ export function createServerWatch(ctx, { retryMs = [1000, 2000, 5000], wait = sl
 
   function onEvent({ type, data }) {
     if (type === 'hello') {
+      if (bootChanged(ctx.companionBoot, data?.boot)) ctx.companion?.reset();
+      ctx.companionBoot = data?.boot;
       attempt = 0;
       clearOffline();
       try { viewStorage().resync?.()?.catch?.(() => {}); } catch { }
@@ -35,6 +37,8 @@ export function createServerWatch(ctx, { retryMs = [1000, 2000, 5000], wait = sl
       viewStorage().applyRemote?.(data);
     } else if (type === 'editLock') {
       ctx.onEditLock?.(data);
+    } else if (type === 'companion') {
+      ctx.companion?.onEvent(data);
     } else if (type === 'projectClosed') {
       ctx.onProjectClosed?.(data);
     } else if (type === 'projectUpgrade') {
@@ -80,7 +84,7 @@ export function createServerWatch(ctx, { retryMs = [1000, 2000, 5000], wait = sl
       running = true;
       if (typeof document !== 'undefined') {
         docCtl = new AbortController();
-        document.addEventListener('visibilitychange', () => { if (visible()) { attempt = 0; connect(); } else disconnect(); }, { signal: docCtl.signal });
+        document.addEventListener('visibilitychange', () => { if (visible()) { attempt = 0; connect(); } else if (!ctx.companion?.active()) disconnect(); }, { signal: docCtl.signal });
       }
       if (visible()) connect();
     },

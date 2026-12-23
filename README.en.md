@@ -168,6 +168,10 @@ docker run -d --name openknx-suite --network host -v openknx-suite-data:/data \
 - **Update:** with systemd `sudo systemctl restart openknx-suite`, otherwise `docker pull ghcr.io/openknx/suite:latest`, remove the container with `docker rm -f openknx-suite` and repeat the example command. Your data in the volume is kept. After a restart you sign in once again.
 - **Back up:** back up the volume `/data` (`openknx-suite-data` in the example).
 
+### Joint editing with an AI assistant (MCP)
+
+A program such as an MCP server can change a project while it is open in your window. This is off by default: turn it on per project with the robot button in the project toolbar. Your window saves open entries, pauses briefly for each change and then refreshes itself. Details: [docs/joint-editing.md](docs/joint-editing.md)
+
 ## Without Docker (Node)
 
 You need Node 24 or newer. Get the repo and start the Suite. `npm start` installs the dependencies and builds the program by itself on the first start (this takes a few minutes):

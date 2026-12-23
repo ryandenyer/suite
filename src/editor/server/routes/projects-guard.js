@@ -57,6 +57,8 @@ export const EDIT_FREE = [
   ['POST', /^\/devices\/[^/]+\/device-bus\/[a-z-]+$/],
   ['DELETE', /^\/last-values$/],
   ['POST', /^\/group-addresses\/import\/plan$/],
+  ['PUT', /^\/companion$/],
+  ['POST', /^\/companion\/[a-z]+$/],
 ];
 export const projectReplacedError = () => new StoreError(409, 'Das Projekt wurde inzwischen ersetzt oder zurückgesetzt – die Änderung wurde nicht übernommen.', { code: 'projectReplaced' });
 const aborted = (req, res) => res?.destroyed === true || req.socket?.destroyed === true;
